@@ -2,15 +2,12 @@
  * The public API's published description as the SDK's specs read it: the committed
  * `openapi.json`, which is held to the API's contract. Each operation it
  * describes that the client has, by its `operationId`: its method, its path and the ids it names,
- * whether it asks an `Idempotency-Key`, and the answer its example shows. The standard pinning
- * API's operations are IPFS's own tools' to call, and the client has none of them.
+ * whether it asks an `Idempotency-Key`, and the answer its example shows. The client has each
+ * operation a team's API key alone takes, but those of the standard pinning API at `/pins`, which
+ * are IPFS's own tools' to call.
  */
 import { readFileSync } from 'node:fs';
-import { PINNING_OPERATIONS } from '../contracts/index.js';
 import { z } from 'zod';
-
-/** The ids of the standard pinning API's operations, which the description holds apart. */
-const PINNING_IDS: ReadonlySet<string> = new Set(PINNING_OPERATIONS.map(({ id }) => id));
 
 /** A reference to the `Idempotency-Key` header's parameter. */
 const IDEMPOTENCY_KEY = '#/components/parameters/IdempotencyKey';
@@ -28,14 +25,20 @@ type Header = z.infer<typeof Header>;
 /** A content an answer gives, with the example it shows. */
 const Shown = z.looseObject({ example: z.unknown() });
 
+/** What a request is authorized by: any one of its entries, each naming the schemes it takes. */
+const Security = z.array(z.record(z.string(), z.array(z.string())));
+type Security = z.infer<typeof Security>;
+
 /** As much of the description as the specs read. */
 const Description = z.object({
+  security: Security,
   paths: z.record(
     z.string(),
     z.record(
       z.string(),
       z.looseObject({
         operationId: z.string(),
+        security: Security.optional(),
         parameters: z.array(
           z.looseObject({
             name: z.string().optional(),
@@ -92,7 +95,7 @@ function exampleOf(header: Header | undefined, headers: OwnHeaders): unknown {
 function shownAnswer(id: string, responses: Responses, headers: OwnHeaders): ShownAnswer {
   const address = exampleOf(responses['302']?.headers?.['Location'], headers);
   if (typeof address === 'string') return { kind: 'redirect', example: new URL(address).href };
-  const content = (responses['200'] ?? responses['201'])?.content ?? {};
+  const content = (responses['200'] ?? responses['201'] ?? responses['202'])?.content ?? {};
   const lines = content['application/x-ndjson']?.example;
   if (typeof lines === 'string') return { kind: 'lines', example: lines };
   const json = content['application/json'];
@@ -104,11 +107,17 @@ const description = Description.parse(
   JSON.parse(readFileSync(new URL('../../openapi.json', import.meta.url), 'utf8')),
 );
 
+/** Whether the client has the operation at `path`, which `security` authorizes. */
+function isClients(path: string, security: Security): boolean {
+  if (path === '/pins' || path.startsWith('/pins/')) return false;
+  return security.length > 0 && security.every((entry) => Object.keys(entry).join() === 'apiKey');
+}
+
 /** Every operation the description describes that the client has, in its order. */
 export const DESCRIBED: readonly DescribedOperation[] = Object.entries(description.paths).flatMap(
   ([path, methods]) =>
     Object.entries(methods)
-      .filter(([, operation]) => !PINNING_IDS.has(operation.operationId))
+      .filter(([, operation]) => isClients(path, operation.security ?? description.security))
       .map(([method, operation]) => ({
         id: operation.operationId,
         method,

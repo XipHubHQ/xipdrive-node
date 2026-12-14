@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import { Creator, Instant, Ulid } from './primitives.js';
 import { TeamPageQuery } from './teams.js';
+export const KEY_PRINCIPAL_PREFIX = 'key:';
 export const API_KEY_ENVIRONMENTS = ['live', 'test'] as const;
 export const ApiKeyEnvironment = z.enum(API_KEY_ENVIRONMENTS);
 export type ApiKeyEnvironment = z.infer<typeof ApiKeyEnvironment>;
-export const API_KEY_SCOPES = ['files', 'audit', 'scim', 'events', 'pins'] as const;
+export const API_KEY_SCOPES = ['files', 'audit', 'scim', 'events', 'pins', 'records'] as const;
 export const ApiKeyScope = z.enum(API_KEY_SCOPES);
 export type ApiKeyScope = z.infer<typeof ApiKeyScope>;
+export type PlacedApiKeyScope = Extract<ApiKeyScope, 'files' | 'pins' | 'records'>;
+export function isPlacedApiKeyScope(scope: ApiKeyScope): scope is PlacedApiKeyScope {
+  return scope === 'files' || scope === 'pins' || scope === 'records';
+}
 export interface KeyScopesWhere {
   readonly isOwner: boolean;
   readonly canPin: boolean;
@@ -22,7 +27,7 @@ export function keyScopesOffered({
     scope === 'scim' ? isOwner : scope !== 'pins' || canPin,
   );
 }
-export const API_KEY_ROLES = ['viewer', 'downloader'] as const;
+export const API_KEY_ROLES = ['viewer', 'downloader', 'editor'] as const;
 export const ApiKeyRole = z.enum(API_KEY_ROLES);
 export type ApiKeyRole = z.infer<typeof ApiKeyRole>;
 const API_KEY_SHAPE = String.raw`xd_key_(?:live|test)_[0-9A-HJKMNP-TV-Z]{26}\.[A-Za-z0-9_-]{43}`;
@@ -45,12 +50,14 @@ const AuditScope = z.object({ scope: z.literal('audit') });
 const ScimScope = z.object({ scope: z.literal('scim') });
 const EventsScope = z.object({ scope: z.literal('events') });
 const PinsScope = z.object({ scope: z.literal('pins'), resource: ApiKeyResource });
+const RecordsScope = z.object({ scope: z.literal('records'), resource: ApiKeyResource });
 export const CreateApiKey = z.discriminatedUnion('scope', [
   FilesScope.extend({ name: ApiKeyName }),
   AuditScope.extend({ name: ApiKeyName }),
   ScimScope.extend({ name: ApiKeyName }),
   EventsScope.extend({ name: ApiKeyName }),
   PinsScope.extend({ name: ApiKeyName }),
+  RecordsScope.extend({ name: ApiKeyName }),
 ]);
 export type CreateApiKey = z.infer<typeof CreateApiKey>;
 const KEY_FIELDS = {
@@ -67,6 +74,7 @@ export const ApiKey = z.discriminatedUnion('scope', [
   ScimScope.extend(KEY_FIELDS),
   EventsScope.extend(KEY_FIELDS),
   PinsScope.extend(KEY_FIELDS),
+  RecordsScope.extend(KEY_FIELDS),
 ]);
 export type ApiKey = z.infer<typeof ApiKey>;
 const SHOWN = { secret: ApiKeySecret.nullable() };
@@ -76,6 +84,7 @@ export const MadeApiKey = z.discriminatedUnion('scope', [
   ScimScope.extend(KEY_FIELDS).extend(SHOWN),
   EventsScope.extend(KEY_FIELDS).extend(SHOWN),
   PinsScope.extend(KEY_FIELDS).extend(SHOWN),
+  RecordsScope.extend(KEY_FIELDS).extend(SHOWN),
 ]);
 export type MadeApiKey = z.infer<typeof MadeApiKey>;
 export const ApiKeysQuery = TeamPageQuery.extend({ scope: ApiKeyScope.optional() });

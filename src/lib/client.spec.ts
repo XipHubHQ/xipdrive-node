@@ -7,8 +7,10 @@
  * the wait a `Retry-After` asks or a backoff, a `POST` under the same key, until its tries are
  * spent or its call is cancelled; a refusal asking again would not change, or a wait longer than a
  * client waits, raised at once; each refusal a `XipDriveError` with its code, `unknown` for one the
- * catalog lacks, for an answer with no error and for an error without `doc_url`.
+ * catalog lacks, for an answer with no error and for an error without `doc_url`. And an answer it
+ * can't read: an error with its status and the words that say so, holding nothing of the answer.
  */
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DESCRIBED,
@@ -257,6 +259,82 @@ describe('the client’s refusals', () => {
       message: '400 unknown',
     });
     expect(stub.requests).toHaveLength(1);
+  });
+});
+
+describe('the client’s unreadable answers', () => {
+  /** What each unreadable answer carries, which no error may hold. */
+  const HELD = 'signature=example';
+
+  /** The error a call raises for an answer it can't read, held to hold nothing of that answer. */
+  async function expectUnread(call: Promise<unknown>, status: number): Promise<void> {
+    const unread = await refusalOf(call);
+
+    expect(unread).toBeInstanceOf(XipDriveError);
+    expect(unread).toMatchObject({
+      status,
+      code: 'unknown',
+      error: null,
+      requestId: null,
+      details: [],
+      retryAfter: null,
+      message: 'The answer could not be read.',
+    });
+    expect(unread).not.toHaveProperty('cause');
+    // Its text, its stack and every member, as a log writes them.
+    expect(inspect(unread, { depth: null, showHidden: true })).not.toContain(HELD);
+  }
+
+  /** A client whose every request is answered with `response`. */
+  function answeredBy(response: () => Response): Client {
+    return createClient({ apiKey: API_KEY, fetch: stubFetch(response).fetch });
+  }
+
+  it('says so of a 2xx that isn’t JSON, keeping its status and nothing of it', async () => {
+    const client = answeredBy(
+      () =>
+        new Response(`<html>${HELD}</html>`, {
+          headers: { 'content-type': 'text/html', 'x-request-id': HELD },
+        }),
+    );
+
+    await expectUnread(client.getItem({ item_id: ID }), 200);
+  });
+
+  it('says so of text after an answer’s JSON', async () => {
+    const body = `${JSON.stringify(jsonExample('getItem'))} ${HELD}`;
+    const client = answeredBy(() => new Response(body));
+
+    await expectUnread(client.getItem({ item_id: ID }), 200);
+  });
+
+  it('says so of an answer of a shape its operation doesn’t give', async () => {
+    const client = answeredBy(() => jsonAnswer({ id: HELD }));
+
+    await expectUnread(client.getItem({ item_id: ID }), 200);
+  });
+
+  it('says so of a line of the audit trail that isn’t JSON', async () => {
+    const [line] = linesExample('listAuditEvents').split('\n');
+    const client = answeredBy(() => new Response(`${line ?? ''}\n${HELD}\n`));
+
+    await expectUnread(client.listAuditEvents(), 200);
+  });
+
+  it('says so of a download that is no redirect to an address it can read', async () => {
+    const answers = [
+      new Response(`<html>${HELD}</html>`),
+      new Response(null, { status: 302, headers: { 'x-request-id': HELD } }),
+      new Response(null, {
+        status: 302,
+        headers: { location: `https://content.example:${HELD}/file` },
+      }),
+    ];
+    for (const answer of answers) {
+      const client = answeredBy(() => answer);
+
+      await expectUnread(client.getFileContent({ file_id: ID }), answer.status);
+    }
   });
 });
 

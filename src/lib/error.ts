@@ -6,7 +6,9 @@
  * with the request; the seconds its `Retry-After` asked; and the error as the API sent it, its code
  * as sent and any member of its code's own, such as `version_invalid`'s `valid_versions`, among
  * them. The API tells no sentence, so the exception's text is the status and the code alone,
- * `402 pinning_card_needed`, and `403 unknown` where the answer carried no error.
+ * `402 pinning_card_needed`, and `403 unknown` where the answer carried no error. An answer the
+ * client can't read is one too: its status, the code `unknown`, and the text `The answer could not
+ * be read.`, with nothing else of the answer.
  */
 import { PUBLIC_ERROR_CODES, PublicApiError, type PublicErrorCode } from '../contracts/index.js';
 
@@ -49,6 +51,13 @@ export class XipDriveError extends Error {
     this.retryAfter = init.retryAfter;
     this.error = init.error;
   }
+}
+
+/** What a call raises for an answer it can't read: its status, and nothing else of the answer. */
+export function unreadableError(status: number): XipDriveError {
+  const unread = new XipDriveError({ status, error: null, requestId: null, retryAfter: null });
+  unread.message = 'The answer could not be read.';
+  return unread;
 }
 
 /** The whole seconds an answer's `Retry-After` asks; none where it asks none in seconds. */

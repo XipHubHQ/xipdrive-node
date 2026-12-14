@@ -12,11 +12,12 @@ export const ScanVerdict = z.enum(['unscanned', 'clean', 'infected', 'unscannabl
 export type ScanVerdict = z.infer<typeof ScanVerdict>;
 export const VersionNote = z.string().trim().min(1).max(1000);
 export type VersionNote = z.infer<typeof VersionNote>;
+export const VersionSeq = z.number().int().positive();
 export const Version = z.object({
   id: Ulid,
   org_id: Ulid,
   file_id: Ulid,
-  seq: z.number().int().positive(),
+  seq: VersionSeq,
   content_id: Ulid,
   content_hash: ContentHash.nullable(),
   size_bytes: ByteSize,

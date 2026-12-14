@@ -185,6 +185,7 @@ export const ServiceErrorCode = z.enum([
   'invitation_for_another',
   'next_owner_required',
   'link_closed',
+  'task_link_closed',
   'link_password_required',
   'link_password_incorrect',
   'link_email_required',
@@ -283,6 +284,7 @@ export const ServiceErrorCode = z.enum([
   'task_closed',
   'file_in_trash',
   'version_changed',
+  'opening_changed',
   'condition_keyword_kind',
   'no_step_applies',
   'docuware_address_refused',
@@ -296,6 +298,9 @@ export const ServiceErrorCode = z.enum([
   'pinning_card_needed',
   'already_published',
   'blueprint_owner_required',
+  'oauth_request_invalid',
+  'oauth_request_expired',
+  'oauth_app_off',
 ]);
 export type ServiceErrorCode = z.infer<typeof ServiceErrorCode>;
 export const TASK_OUTCOMES = ['approved', 'rejected', 'cancelled'] as const;

@@ -3,51 +3,31 @@ import { ApiVersion, CURRENT_API_VERSION } from './api-versions.js';
 import type { ApiKeyScope } from './api-keys.js';
 import { AuditLine, AuditPublicKey, AuditQuery } from './audit.js';
 import { ChangeEvent, EventType, WebhookEvent, WebhookTestEvent } from './events.js';
-import { ItemName } from './items.js';
-import { ByteSize, Instant, MediaType, Ulid } from './primitives.js';
+import { Instant, Ulid } from './primitives.js';
+import { AUTOFILL_OPERATIONS } from './public-autofill.js';
+import type { PublicErrorCode } from './public-errors.js';
+import { FILE_UPLOAD_OPERATIONS } from './public-file-uploads.js';
+import { IMPORT_OPERATIONS } from './public-imports.js';
+import { ApiItem } from './public-items.js';
+import { KEYWORD_OPERATIONS } from './public-keywords.js';
+import { listPage, ListQuery } from './public-lists.js';
 import { UPLOAD_OPERATIONS } from './public-uploads.js';
 import { Space } from './spaces.js';
-import { ScanVerdict } from './versions.js';
 export const PUBLIC_API_URL = 'https://api.xipdrive.com';
+export const PUBLIC_MCP_URL = 'https://mcp.xipdrive.com';
+export const MCP_ENDPOINT_PATH = '/mcp';
 export const KEY_LIMIT = { requests: 600, seconds: 60 } as const;
 export const OPENAPI_PATH = '/openapi.json';
 export const DEVELOPER_HOME = 'https://developer.xipdrive.com';
 export const REFERENCE_PATH = '/docs/api/';
+export const DOCS_PATH = '/docs/';
 export const SDKS_PATH = '/docs/sdks/';
+export const MCP_PATH = '/docs/mcp/';
 export const ERRORS_ANCHOR = 'errors';
 export function errorAnchorOf(name: string): string {
   return `error-${name}`;
 }
-export const PAGE_LIMIT_MAX = 100;
-export const PAGE_LIMIT_DEFAULT = 20;
 export const IDEMPOTENCY_KEY_MAX = 255;
-export const ListQuery = z
-  .strictObject({
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(PAGE_LIMIT_MAX)
-      .default(PAGE_LIMIT_DEFAULT)
-      .describe(`Items per page, 1 to ${PAGE_LIMIT_MAX}; ${PAGE_LIMIT_DEFAULT} unless given.`),
-    starting_after: z
-      .string()
-      .min(1)
-      .max(256)
-      .optional()
-      .describe("The page after this cursor: a page's `next_cursor`."),
-    ending_before: z
-      .string()
-      .min(1)
-      .max(256)
-      .optional()
-      .describe("The page before this cursor: a page's `previous_cursor`."),
-  })
-  .refine((query) => query.starting_after === undefined || query.ending_before === undefined, {
-    message: 'Give starting_after or ending_before, not both.',
-    path: ['ending_before'],
-  });
-export type ListQuery = z.infer<typeof ListQuery>;
 const InstantFilter = z.iso.datetime().transform((value) => new Date(value).toISOString());
 export const PublicEventsQuery = ListQuery.extend({
   type: EventType.optional().describe('Only events of this type.'),
@@ -55,28 +35,8 @@ export const PublicEventsQuery = ListQuery.extend({
   created_at_lt: InstantFilter.optional().describe('Only events made before this instant.'),
 });
 export type PublicEventsQuery = z.infer<typeof PublicEventsQuery>;
-function listPage<T extends z.ZodType>(item: T) {
-  return z.object({
-    data: z.array(item),
-    has_more: z.boolean(),
-    next_cursor: z.string().nullable(),
-    previous_cursor: z.string().nullable(),
-  });
-}
 export const ApiSpace = z.object({ id: Ulid, title: Space.shape.title, created_at: Instant });
 export type ApiSpace = z.infer<typeof ApiSpace>;
-export const ApiItem = z.object({
-  id: Ulid,
-  type: z.enum(['folder', 'file']),
-  space_id: Ulid,
-  parent_id: Ulid.nullable(),
-  name: ItemName,
-  created_at: Instant,
-  size_bytes: ByteSize.nullable(),
-  media_type: MediaType.nullable(),
-  scan: ScanVerdict.nullable(),
-});
-export type ApiItem = z.infer<typeof ApiItem>;
 export const ApiItems = listPage(ApiItem);
 export type ApiItems = z.infer<typeof ApiItems>;
 export const ApiEvents = listPage(WebhookEvent);
@@ -107,42 +67,11 @@ export const PublicApiError = z.object({
   }),
 });
 export type PublicApiError = z.infer<typeof PublicApiError>;
-export const PUBLIC_ERROR_CODES = [
-  'parameter_unknown',
-  'parameter_invalid',
-  'cursor_invalid',
-  'idempotency_key_missing',
-  'version_invalid',
-  'authentication_required',
-  'authentication_failed',
-  'insufficient_scope',
-  'resource_not_found',
-  'content_not_clean',
-  'webhook_endpoint_disabled',
-  'unscannable_not_acknowledged',
-  'key_unavailable',
-  'idempotency_key_reused',
-  'rate_limit_exceeded',
-  'internal_error',
-  'service_unavailable',
-  'upload_too_large',
-  'upload_incomplete',
-  'upload_not_receiving',
-  'upload_mismatch',
-  'storage_full',
-  'subscription_required',
-  'sharing_policy',
-  'publish_under_team_key',
-  'publish_too_large',
-  'pinning_card_needed',
-  'publishing_unavailable',
-  'held',
-] as const;
-export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
 export type PublicErrorAnswer =
   | 'BadRequest'
   | 'Unauthorized'
   | 'Forbidden'
+  | 'ForbiddenForToken'
   | 'NotFound'
   | 'TooManyRequests'
   | 'InternalError'
@@ -152,6 +81,14 @@ export type PublicErrorAnswer =
   | 'UploadState'
   | 'UploadRefused'
   | 'PublishingUnavailable'
+  | 'ValueRefused'
+  | 'FileUploadRefused'
+  | 'FileUploadOpenRefused'
+  | 'FileUploadPartsRefused'
+  | 'FileKept'
+  | 'AutofillImportState'
+  | 'AutofillImportRefused'
+  | 'ImportRefused'
   | 'WebhookEndpointDisabled'
   | 'IdempotencyKeyReused'
   | 'ServiceUnavailable';
@@ -164,6 +101,7 @@ export const PUBLIC_ERROR_ANSWERS: Readonly<Record<PublicErrorCode, PublicErrorA
   authentication_required: 'Unauthorized',
   authentication_failed: 'Unauthorized',
   insufficient_scope: 'Forbidden',
+  two_step_required: 'ForbiddenForToken',
   resource_not_found: 'NotFound',
   content_not_clean: 'ContentNotClean',
   webhook_endpoint_disabled: 'WebhookEndpointDisabled',
@@ -185,12 +123,23 @@ export const PUBLIC_ERROR_ANSWERS: Readonly<Record<PublicErrorCode, PublicErrorA
   pinning_card_needed: 'UploadRefused',
   publishing_unavailable: 'PublishingUnavailable',
   held: 'UploadState',
+  invalid_keyword_value: 'ValueRefused',
+  keyword_required: 'ValueRefused',
+  keywords_required: 'ValueRefused',
+  too_many_file_keywords: 'ValueRefused',
+  declared_record: 'FileKept',
+  ends_now: 'FileKept',
+  doc_type_not_found: 'NotFound',
+  keyword_not_found: 'NotFound',
+  autofill_import_running: 'AutofillImportState',
+  too_many_jobs: 'AutofillImportRefused',
 };
 const ANSWER_OF_CODE: ReadonlyMap<string, PublicErrorAnswer> = new Map(
   Object.entries(PUBLIC_ERROR_ANSWERS),
 );
-export function docUrlOf(code: string): string {
-  const answer = ANSWER_OF_CODE.get(code);
+export function docUrlOf(code: string, isByToken = false): string {
+  const named = ANSWER_OF_CODE.get(code);
+  const answer = isByToken && named === 'Forbidden' ? 'ForbiddenForToken' : named;
   const anchor = answer === undefined ? ERRORS_ANCHOR : errorAnchorOf(answer);
   return `${DEVELOPER_HOME}${REFERENCE_PATH}#${anchor}`;
 }
@@ -200,6 +149,7 @@ export type PublicAnswer =
       readonly schema: z.ZodType;
       readonly example: unknown;
       readonly created?: string | null;
+      readonly accepted?: string;
     }
   | {
       readonly kind: 'lines';
@@ -227,13 +177,22 @@ export type PublicRefusal =
   | 'publish_too_large'
   | 'pinning_card_needed'
   | 'publishing_unavailable'
-  | 'held';
+  | 'held'
+  | 'invalid_keyword_value'
+  | 'keyword_required'
+  | 'keywords_required'
+  | 'too_many_file_keywords'
+  | 'declared_record'
+  | 'ends_now'
+  | 'autofill_import_running'
+  | 'too_many_jobs';
 export type PublicScope = Exclude<ApiKeyScope, 'scim'>;
 export interface PublicOperation {
   readonly id: string;
   readonly method: 'get' | 'post';
   readonly path: string;
   readonly scope: PublicScope;
+  readonly auth?: 'oauth';
   readonly summary: string;
   readonly description: string;
   readonly query?: z.ZodType;
@@ -243,6 +202,7 @@ export interface PublicOperation {
   };
   readonly answer: PublicAnswer;
   readonly refusals?: readonly PublicRefusal[];
+  readonly answerAt?: Readonly<Record<string, PublicErrorAnswer>>;
 }
 export interface PublicWebhook {
   readonly type: EventType;
@@ -264,6 +224,7 @@ const EXAMPLE_FILE: ApiItem = {
   created_at: '2026-11-02T14:05:09.123Z',
   size_bytes: 2483117,
   media_type: 'application/pdf',
+  doc_type: { id: '01JCB6T9F0G1H2J3K4M5N6P7Q8', name: 'Board pack' },
   scan: 'clean',
 };
 const EXAMPLE_ITEMS: ApiItems = {
@@ -474,5 +435,9 @@ export const PUBLIC_OPERATIONS = [
     answer: { kind: 'json', schema: WebhookEvent, example: EXAMPLE_EVENT },
     refusals: ['webhook_endpoint_disabled', 'service_unavailable'],
   },
+  ...KEYWORD_OPERATIONS,
   ...UPLOAD_OPERATIONS,
+  ...FILE_UPLOAD_OPERATIONS,
+  ...AUTOFILL_OPERATIONS,
+  ...IMPORT_OPERATIONS,
 ] as const satisfies readonly PublicOperation[];

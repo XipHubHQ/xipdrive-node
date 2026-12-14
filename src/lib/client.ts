@@ -11,7 +11,8 @@
  * `Idempotency-Key` on each of its tries. A request that may pass when asked again, after a
  * network failure, a `408`, a `429` or a `5xx`, is asked again after the wait its `Retry-After`
  * asks, or a backoff, twice unless the client is made to ask more or fewer times; any other
- * refusal, and the last, is a `XipDriveError` with its code.
+ * refusal, and the last, is a `XipDriveError` with its code. An answer the client can't read is one
+ * too, which holds its status and nothing else of the answer.
  */
 import {
   API_VERSION_HEADER,
@@ -21,7 +22,7 @@ import {
   type PublicOperation,
 } from '../contracts/index.js';
 import type { z } from 'zod';
-import { errorOf, retryAfterOf } from './error.js';
+import { errorOf, retryAfterOf, unreadableError } from './error.js';
 
 /** The version of the public API the client was made for, which every request names. */
 export const API_VERSION = CURRENT_API_VERSION;
@@ -222,7 +223,8 @@ function quoted(key: string): string {
 /**
  * The operation's answer in `response`, as its contract reads it: the address a download is sent
  * to, as the API gives it; or a `2xx`'s JSON, or its lines and the page after them. None where the
- * response is a refusal.
+ * response is a refusal. An answer that reads as none of these raises an error that holds nothing
+ * of it.
  */
 async function answerOf(
   base: string,
@@ -231,20 +233,35 @@ async function answerOf(
 ): Promise<{ readonly value: unknown } | null> {
   const { answer } = operation;
   if (answer.kind === 'redirect') {
-    const location = response.headers.get('location');
-    const isRedirect = response.status >= 300 && response.status < 400;
-    if (!isRedirect || location === null) return null;
-    return { value: URL.canParse(location) ? location : new URL(location, base).href };
+    if (response.status >= 400) return null;
+    const address = addressOf(base, response);
+    if (address === null) throw unreadableError(response.status);
+    return { value: address };
   }
   if (!response.ok) return null;
-  if (answer.kind === 'json') return { value: answer.schema.parse(await response.json()) };
-  const lines = (await response.text()).split('\n').filter((line) => line.trim() !== '');
-  return {
-    value: {
-      lines: lines.map((line) => answer.schema.parse(JSON.parse(line))),
-      next: nextOf(base, operation, response),
-    },
-  };
+  // Read before it is parsed, so that a dropped connection or a cancelled call fails as itself.
+  const text = await response.text();
+  try {
+    if (answer.kind === 'json') return { value: answer.schema.parse(JSON.parse(text)) };
+    const lines = text.split('\n').filter((line) => line.trim() !== '');
+    return {
+      value: {
+        lines: lines.map((line) => answer.schema.parse(JSON.parse(line))),
+        next: nextOf(base, operation, response),
+      },
+    };
+  } catch {
+    // The parser's and the schema's errors quote what they read.
+    throw unreadableError(response.status);
+  }
+}
+
+/** The address a download's redirect names; none where the answer is no redirect to one. */
+function addressOf(base: string, response: Response): string | null {
+  const location = response.headers.get('location');
+  if (response.status < 300 || location === null) return null;
+  if (URL.canParse(location)) return location;
+  return URL.canParse(location, base) ? new URL(location, base).href : null;
 }
 
 /** The query of the page after this one, which its `Link` names with `rel="next"`; none after the last. */

@@ -44,6 +44,7 @@ export const SIGNED_PARTS_MAX = 100;
 export const PART_URL_SECONDS = 15 * 60;
 export const PART_URL_FRESH_SECONDS = 60;
 export const UPLOAD_EXPIRY_SECONDS = 24 * 60 * 60;
+export const PART_SIZE_BYTES = 16 * 1024 * 1024;
 export const SignUploadParts = z.object({
   part_numbers: z
     .array(PartNumber)

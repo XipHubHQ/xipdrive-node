@@ -6,8 +6,8 @@ import { Instant, Ulid } from './primitives.js';
 import { Content, VersionNote } from './versions.js';
 const Numbered = z.boolean().optional();
 const KeywordIds = z.array(Ulid).max(FILE_KEYWORDS_MAX);
-function namedOnce(
-  set: readonly FileKeywordValue[],
+export function namedOnce(
+  set: readonly Pick<FileKeywordValue, 'keyword_id'>[],
   ids: readonly Ulid[],
   field: 'clear' | 'keep',
   context: z.RefinementCtx,
