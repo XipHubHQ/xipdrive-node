@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import { ItemName } from './items.js';
-import { ByteSize, Instant, MediaType, Ulid } from './primitives.js';
+import { ByteSize, Instant, MediaType, PartNumber, Ulid } from './primitives.js';
 import type { PublicOperation } from './public-api.js';
 import { Publication, PublicationEndReason, PublicationState } from './publications.js';
 import {
   CompleteTransferUpload,
   PART_URL_SECONDS,
-  PartNumber,
   SIGNED_PARTS_MAX,
   SignUploadParts,
   UploadPartUrl,
@@ -97,6 +96,7 @@ export const UPLOAD_OPERATIONS = [
       created: null,
     },
     refusals: [
+      'resource_not_found',
       'upload_too_large',
       'storage_full',
       'subscription_required',
@@ -104,8 +104,10 @@ export const UPLOAD_OPERATIONS = [
       'publish_under_team_key',
       'publish_too_large',
       'pinning_card_needed',
+      'key_unavailable',
       'publishing_unavailable',
     ],
+    answerAt: { '422': 'UploadRefused' },
   },
   {
     id: 'signUploadParts',
@@ -120,7 +122,14 @@ export const UPLOAD_OPERATIONS = [
       schema: UploadPartUrls,
       example: { parts: [partUrlOf(101), partUrlOf(102)] },
     },
-    refusals: ['upload_not_receiving', 'upload_mismatch', 'subscription_required'],
+    refusals: [
+      'resource_not_found',
+      'upload_not_receiving',
+      'upload_mismatch',
+      'subscription_required',
+      'key_unavailable',
+    ],
+    answerAt: { '409': 'UploadNotReceiving', '422': 'FileUploadPartsRefused' },
   },
   {
     id: 'completeUpload',
@@ -141,6 +150,7 @@ export const UPLOAD_OPERATIONS = [
       created: `/publications/${PUBLICATION_ID}`,
     },
     refusals: [
+      'resource_not_found',
       'held',
       'upload_incomplete',
       'upload_not_receiving',
@@ -150,8 +160,10 @@ export const UPLOAD_OPERATIONS = [
       'publish_under_team_key',
       'publish_too_large',
       'pinning_card_needed',
+      'key_unavailable',
       'publishing_unavailable',
     ],
+    answerAt: { '422': 'PinCompletionRefused' },
   },
   {
     id: 'getPublication',
@@ -172,5 +184,6 @@ export const UPLOAD_OPERATIONS = [
         https_url: `https://ipfs.xipdrive.com/ipfs/${CID}`,
       },
     },
+    refusals: ['resource_not_found'],
   },
 ] as const satisfies readonly PublicOperation[];

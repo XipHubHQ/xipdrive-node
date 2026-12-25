@@ -50,18 +50,37 @@ export const AuditCheckpoint = z.object({
   at: Instant,
   key_id: z.string().min(1),
   signature: z.string().regex(/^[A-Za-z0-9_-]+$/),
+  pq_key_id: z.string().min(1).optional(),
+  pq_signature: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
 });
 export type AuditCheckpoint = z.infer<typeof AuditCheckpoint>;
-export function checkpointBytes(checkpoint: Omit<AuditCheckpoint, 'signature'>): Uint8Array {
+export function checkpointBytes(
+  checkpoint: Omit<AuditCheckpoint, 'signature' | 'pq_key_id' | 'pq_signature'>,
+): Uint8Array {
   const { org_id, seq, hash, at, key_id } = checkpoint;
   return new TextEncoder().encode(canonical({ org_id, seq, hash, at, key_id }));
+}
+export function pqCheckpointBytes(
+  checkpoint: Omit<AuditCheckpoint, 'signature' | 'pq_key_id' | 'pq_signature'> & {
+    readonly pq_key_id: string;
+  },
+): Uint8Array {
+  const { org_id, seq, hash, at, key_id, pq_key_id } = checkpoint;
+  return new TextEncoder().encode(canonical({ org_id, seq, hash, at, key_id, pq_key_id }));
 }
 export const AuditLine = z.discriminatedUnion('kind', [
   AuditEvent.extend({ kind: z.literal('event') }),
   AuditCheckpoint.extend({ kind: z.literal('checkpoint') }),
 ]);
 export type AuditLine = z.infer<typeof AuditLine>;
-export const AuditPublicKey = z.object({ key_id: z.string().min(1), spki_pem: z.string() });
+export const AuditPublicKey = z.object({
+  key_id: z.string().min(1),
+  spki_pem: z.string(),
+  post_quantum: z.object({ key_id: z.string().min(1), spki_pem: z.string() }).optional(),
+});
 export type AuditPublicKey = z.infer<typeof AuditPublicKey>;
 export const AuditQuery = z.object({
   after: z.coerce

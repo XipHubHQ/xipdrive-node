@@ -3,6 +3,8 @@ import {
   ByteSize,
   Instant,
   MediaType,
+  PartEtag,
+  PartNumber,
   TransferUrl,
   UNKNOWN_MEDIA_TYPE,
   Ulid,
@@ -12,10 +14,6 @@ import { ApiError } from './service.js';
 import { STREAM_PLAYLIST_MAX, StreamMediaType } from './streams.js';
 import { ScanVerdict } from './versions.js';
 export const UNSCANNABLE_WARNING = "This file couldn't be checked for viruses.";
-export const PartNumber = z.number().int().min(1).max(10000);
-export type PartNumber = z.infer<typeof PartNumber>;
-export const PartEtag = z.string().min(1).max(256);
-export type PartEtag = z.infer<typeof PartEtag>;
 function isDistinct(numbers: readonly number[]): boolean {
   return new Set(numbers).size === numbers.length;
 }
@@ -106,6 +104,7 @@ export const PageView = z.object({
   url: TransferUrl.nullable(),
   downloadable: z.boolean(),
   open: Ulid.nullable(),
+  failed: z.boolean().optional(),
 });
 export type PageView = z.infer<typeof PageView>;
 export const CreateStreamView = z.object({ file_id: Ulid, version_id: Ulid });
@@ -121,9 +120,10 @@ export const StreamView = z.discriminatedUnion('state', [
   }),
 ]);
 export type StreamView = z.infer<typeof StreamView>;
+export const ZIP_NAME_DEFAULT = 'download.zip';
 export const CreateZip = z.object({
   item_ids: z.array(Ulid).min(1).max(100),
-  name: z.string().trim().min(1).max(255).default('download.zip'),
+  name: z.string().trim().min(1).max(255).default(ZIP_NAME_DEFAULT),
   acknowledge_unscannable: z.boolean().default(false),
 });
 export type CreateZip = z.input<typeof CreateZip>;

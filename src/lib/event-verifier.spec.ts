@@ -3,7 +3,8 @@
  * its type reads, a change or an endpoint's test, under the current secret or the one a rotation
  * replaced; one of a type this release doesn't know is read by its envelope alone, its event null,
  * for the host to ignore; and one with no signature, signed with another secret, past the
- * tolerance, or whose body is no event, or no event of its type, is refused with why.
+ * tolerance, or whose body is no event, or no event of its type, is refused with why. A value or a
+ * limit XipDrive gained after this release is read as sent.
  */
 import {
   CURRENT_API_VERSION,
@@ -107,11 +108,25 @@ describe('receiveEvent', () => {
     ).toEqual({ ok: false, reason: 'timestamp' });
   });
 
+  it('reads an event holding a value and a limit this release doesn’t know, as sent', async () => {
+    const later = { ...CHANGE, id: 'a-longer-id', data: { ...CHANGE.data, op: 'later_op' } };
+    const body = JSON.stringify(later);
+
+    const received = await receiveEvent({
+      secrets: [SECRET],
+      headers: await headersOf(body),
+      body,
+      now: NOW,
+    });
+
+    expect(received).toEqual({ ok: true, envelope: later, event: later });
+  });
+
   it('refuses a signed body that is no JSON, no event, or no event of the type it names: body', async () => {
     const bodies = [
       'not json',
       JSON.stringify({ hello: 'world' }),
-      JSON.stringify({ ...CHANGE, id: 'not-an-id' }),
+      JSON.stringify({ ...CHANGE, id: 7 }),
       JSON.stringify({ ...CHANGE, data: TEST.data }),
       JSON.stringify({ ...TEST, data: CHANGE.data }),
     ];

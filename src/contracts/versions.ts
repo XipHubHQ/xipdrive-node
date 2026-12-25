@@ -10,6 +10,8 @@ import {
 } from './primitives.js';
 export const ScanVerdict = z.enum(['unscanned', 'clean', 'infected', 'unscannable']);
 export type ScanVerdict = z.infer<typeof ScanVerdict>;
+export const WordsState = z.enum(['ready', 'reading', 'none', 'failed', 'never']);
+export type WordsState = z.infer<typeof WordsState>;
 export const VersionNote = z.string().trim().min(1).max(1000);
 export type VersionNote = z.infer<typeof VersionNote>;
 export const VersionSeq = z.number().int().positive();

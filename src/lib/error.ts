@@ -10,7 +10,12 @@
  * client can't read is one too: its status, the code `unknown`, and the text `The answer could not
  * be read.`, with nothing else of the answer.
  */
-import { PUBLIC_ERROR_CODES, PublicApiError, type PublicErrorCode } from '../contracts/index.js';
+import {
+  PUBLIC_ERROR_CODES,
+  PublicApiError,
+  safeReadAnswer,
+  type PublicErrorCode,
+} from '../contracts/index.js';
 
 /** A refusal's code: one of the catalog's, or `unknown`. */
 export type XipDriveErrorCode = PublicErrorCode | 'unknown';
@@ -69,7 +74,7 @@ export function retryAfterOf(headers: Headers): number | null {
 /** The refusal an answer tells: its error, where its body holds one, and its headers'. */
 export async function errorOf(response: Response): Promise<XipDriveError> {
   const body: unknown = await response.json().catch(() => null);
-  const told = PublicApiError.safeParse(body);
+  const told = safeReadAnswer(PublicApiError, body);
   const error = told.success ? told.data.error : null;
   return new XipDriveError({
     status: response.status,

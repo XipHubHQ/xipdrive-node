@@ -14,7 +14,8 @@ import {
 } from './primitives.js';
 import { PageNumber } from './renditions.js';
 import { ScanVerdict } from './versions.js';
-export const ItemName = z.string().min(1).max(1024);
+export const ITEM_NAME_MAX = 1024;
+export const ItemName = z.string().min(1).max(ITEM_NAME_MAX);
 export type ItemName = z.infer<typeof ItemName>;
 export const Handle = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'a lower-case handle');
 export type Handle = z.infer<typeof Handle>;
@@ -103,7 +104,10 @@ export type Item = z.infer<typeof Item>;
 export type ItemType = Item['type'];
 export const ListedItem = z.discriminatedUnion('type', [ListedFolder, ListedFile, Link]);
 export type ListedItem = z.infer<typeof ListedItem>;
-export const ReadFile = ListedFile.extend({ can_edit: z.boolean() });
+export const ReadFile = ListedFile.extend({
+  can_edit: z.boolean(),
+  original_scan: ScanVerdict.optional(),
+});
 export type ReadFile = z.infer<typeof ReadFile>;
 export const TrailFolder = Folder.pick({
   id: true,

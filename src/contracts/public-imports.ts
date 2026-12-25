@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IMPORT_INDEX_PATH_MAX, ImportJob } from './imports.js';
+import { IMPORT_INDEX_PATH_MAX, ImportJob, ImportPages } from './imports.js';
 import { Ulid } from './primitives.js';
 import type { PublicOperation } from './public-api.js';
 import { PublicJobFailure } from './public-errors.js';
@@ -10,6 +10,9 @@ export const ImportApiZip = z.strictObject({
     .min(1)
     .max(IMPORT_INDEX_PATH_MAX)
     .describe("The path in the zip of the CSV file that names each file's type and values."),
+  pages: ImportPages.optional().describe(
+    "Where a mark hides words in a PDF: `kept` leaves the file as it is, so people can still find and copy the hidden words, and `pictured` turns all its pages into pictures, so nobody can read them. Used only while the team asks at each import. Left out, it's `kept`.",
+  ),
 });
 export type ImportApiZip = z.infer<typeof ImportApiZip>;
 export const ApiImport = ImportJob.omit({ lifts: true }).extend({
@@ -48,7 +51,13 @@ export const IMPORT_OPERATIONS = [
       },
       accepted: `/imports/${IMPORT_ID}`,
     },
-    refusals: ['content_not_clean', 'key_unavailable', 'too_many_jobs', 'subscription_required'],
+    refusals: [
+      'resource_not_found',
+      'content_not_clean',
+      'key_unavailable',
+      'too_many_jobs',
+      'subscription_required',
+    ],
     answerAt: { '422': 'ImportRefused' },
   },
   {
@@ -75,5 +84,6 @@ export const IMPORT_OPERATIONS = [
         failure: null,
       },
     },
+    refusals: ['resource_not_found'],
   },
 ] as const satisfies readonly PublicOperation[];

@@ -38,3 +38,7 @@ export const OrgToken = z
   .string()
   .regex(/^[0-9A-HJKMNP-TV-Z]{26}\.[A-Za-z0-9_-]{43}$/, 'a link token');
 export type OrgToken = z.infer<typeof OrgToken>;
+export const PartNumber = z.number().int().min(1).max(10000);
+export type PartNumber = z.infer<typeof PartNumber>;
+export const PartEtag = z.string().min(1).max(256);
+export type PartEtag = z.infer<typeof PartEtag>;

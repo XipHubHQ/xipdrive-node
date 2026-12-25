@@ -2,13 +2,16 @@
  * What a host runs when XipDrive calls it with an event: the
  * signature checked per Standard Webhooks first, over the raw body as received, and only then the
  * body parsed: an event of a type this release knows, a change or an endpoint's test, read as its
- * type reads; one of a type it doesn't, by its envelope alone, for the host to ignore. A refusal says why for the host's log; its answer to XipDrive should say only that
- * it refused. Any Standard Webhooks library verifies the same event.
+ * type reads; one of a type it doesn't, by its envelope alone, for the host to ignore. A value or a
+ * limit XipDrive gained after this release is read as sent. A refusal says why for the host's log;
+ * its answer to XipDrive should say only that it refused. Any Standard Webhooks library verifies
+ * the same event.
  */
 import {
   EventEnvelope,
   EventType,
   WebhookEvent,
+  safeReadAnswer,
   verifyEvent,
   type EventHeaders,
 } from '../contracts/index.js';
@@ -53,11 +56,11 @@ export async function receiveEvent(input: {
   } catch {
     return { ok: false, reason: 'body' };
   }
-  const envelope = EventEnvelope.safeParse(json);
+  const envelope = safeReadAnswer(EventEnvelope, json);
   if (!envelope.success) return { ok: false, reason: 'body' };
   if (!EventType.safeParse(envelope.data.type).success)
     return { ok: true, envelope: envelope.data, event: null };
-  const event = WebhookEvent.safeParse(json);
+  const event = safeReadAnswer(WebhookEvent, json);
   return event.success
     ? { ok: true, envelope: envelope.data, event: event.data }
     : { ok: false, reason: 'body' };
