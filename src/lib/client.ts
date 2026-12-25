@@ -7,8 +7,8 @@
  * the audit trail's JSON lines, with the query of the page after them; or the address a download
  * is sent to.
  *
- * Every request names the version the client was made for, `API_VERSION`, and a `POST` carries one
- * `Idempotency-Key` on each of its tries. A request that may pass when asked again, after a
+ * Every request names the version the client was made for, `API_VERSION`, and a `POST` that changes
+ * something carries one `Idempotency-Key` on each of its tries. A request that may pass when asked again, after a
  * network failure, a `408`, a `429` or a `5xx`, is asked again after the wait its `Retry-After`
  * asks, or a backoff, twice unless the client is made to ask more or fewer times; any other
  * refusal, and the last, is a `XipDriveError` with its code. An answer the client can't read is one
@@ -19,6 +19,7 @@ import {
   CURRENT_API_VERSION,
   PUBLIC_API_URL,
   PUBLIC_OPERATIONS,
+  readAnswer,
   type PublicOperation,
 } from '../contracts/index.js';
 import type { z } from 'zod';
@@ -112,9 +113,12 @@ export interface PostOptions extends ReadOptions {
   readonly idempotencyKey?: string;
 }
 
-type OptionsOf<Id extends OperationId> = OperationOf<Id>['method'] extends 'post'
-  ? PostOptions
-  : ReadOptions;
+type OptionsOf<Id extends OperationId> =
+  OperationOf<Id> extends { readonly keyless: true }
+    ? ReadOptions
+    : OperationOf<Id>['method'] extends 'post'
+      ? PostOptions
+      : ReadOptions;
 
 /** The method of the operation `Id` names: its parameters, optional where each of them is. */
 export type Method<Id extends OperationId> = (
@@ -140,7 +144,10 @@ export interface ClientOptions {
 /** An operation's parameters by name, as a call gives them. */
 type Params = Readonly<Record<string, unknown>>;
 
-/** A client of the public API that asks with the key `options.apiKey`. */
+/**
+ * A client of the public API that asks with the key `options.apiKey`. A value a later release of
+ * the API sends, one these types don't name, is answered as sent.
+ */
 export function createClient(options: ClientOptions): Client {
   const operations: readonly PublicOperation[] = PUBLIC_OPERATIONS;
   const methods = operations.map((operation) => [
@@ -210,7 +217,9 @@ function requestOf(
     return { url, init: { method: 'GET', headers, redirect, signal: call.signal } };
   }
   headers.set('content-type', 'application/json');
-  headers.set('idempotency-key', quoted(call.idempotencyKey ?? globalThis.crypto.randomUUID()));
+  // A read asked by a body changes nothing, and takes no key.
+  if (operation.keyless !== true)
+    headers.set('idempotency-key', quoted(call.idempotencyKey ?? globalThis.crypto.randomUUID()));
   const body = JSON.stringify(Object.fromEntries(members));
   return { url, init: { method: 'POST', headers, body, redirect, signal: call.signal } };
 }
@@ -223,8 +232,8 @@ function quoted(key: string): string {
 /**
  * The operation's answer in `response`, as its contract reads it: the address a download is sent
  * to, as the API gives it; or a `2xx`'s JSON, or its lines and the page after them. None where the
- * response is a refusal. An answer that reads as none of these raises an error that holds nothing
- * of it.
+ * response is a refusal. A value or a limit the API gained after this release is read as sent. An
+ * answer that reads as none of these raises an error that holds nothing of it.
  */
 async function answerOf(
   base: string,
@@ -242,11 +251,11 @@ async function answerOf(
   // Read before it is parsed, so that a dropped connection or a cancelled call fails as itself.
   const text = await response.text();
   try {
-    if (answer.kind === 'json') return { value: answer.schema.parse(JSON.parse(text)) };
+    if (answer.kind === 'json') return { value: readAnswer(answer.schema, JSON.parse(text)) };
     const lines = text.split('\n').filter((line) => line.trim() !== '');
     return {
       value: {
-        lines: lines.map((line) => answer.schema.parse(JSON.parse(line))),
+        lines: lines.map((line) => readAnswer(answer.schema, JSON.parse(line))),
         next: nextOf(base, operation, response),
       },
     };

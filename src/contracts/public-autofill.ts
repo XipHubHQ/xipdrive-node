@@ -86,6 +86,7 @@ export const AUTOFILL_OPERATIONS = [
       accepted: `/autofill-sets/${SET_ID}/imports/${JOB_ID}`,
     },
     refusals: [
+      'resource_not_found',
       'content_not_clean',
       'autofill_import_running',
       'key_unavailable',
@@ -107,5 +108,6 @@ export const AUTOFILL_OPERATIONS = [
       schema: ApiAutofillImportJob,
       example: { id: JOB_ID, state: 'done', failure: null, fault: null, row_count: 1250 },
     },
+    refusals: ['resource_not_found'],
   },
 ] as const satisfies readonly PublicOperation[];

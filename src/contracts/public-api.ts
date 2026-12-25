@@ -1,17 +1,20 @@
 import { z } from 'zod';
-import { ApiVersion, CURRENT_API_VERSION } from './api-versions.js';
+import { CURRENT_API_VERSION } from './api-versions.js';
 import type { ApiKeyScope } from './api-keys.js';
 import { AuditLine, AuditPublicKey, AuditQuery } from './audit.js';
 import { ChangeEvent, EventType, WebhookEvent, WebhookTestEvent } from './events.js';
 import { Instant, Ulid } from './primitives.js';
 import { AUTOFILL_OPERATIONS } from './public-autofill.js';
 import type { PublicErrorCode } from './public-errors.js';
+import { FILE_READ_OPERATIONS } from './public-file-reads.js';
 import { FILE_UPLOAD_OPERATIONS } from './public-file-uploads.js';
 import { IMPORT_OPERATIONS } from './public-imports.js';
 import { ApiItem } from './public-items.js';
 import { KEYWORD_OPERATIONS } from './public-keywords.js';
 import { listPage, ListQuery } from './public-lists.js';
+import { UNPACKING_OPERATIONS } from './public-unpackings.js';
 import { UPLOAD_OPERATIONS } from './public-uploads.js';
+import { ZIP_OPERATIONS } from './public-zips.js';
 import { Space } from './spaces.js';
 export const PUBLIC_API_URL = 'https://api.xipdrive.com';
 export const PUBLIC_MCP_URL = 'https://mcp.xipdrive.com';
@@ -57,45 +60,55 @@ export const ContentQuery = z.strictObject({
 });
 export type ContentQuery = z.infer<typeof ContentQuery>;
 export const PublicAuditQuery = AuditQuery.strict();
-export const PublicApiError = z.object({
-  error: z.looseObject({
-    code: z.string(),
-    details: z.array(z.object({ path: z.string() })),
-    request_id: Ulid,
-    doc_url: z.url(),
-    valid_versions: z.array(ApiVersion).optional(),
-  }),
-});
-export type PublicApiError = z.infer<typeof PublicApiError>;
 export type PublicErrorAnswer =
+  | 'BadVersion'
+  | 'BadParameter'
+  | 'BadQuery'
+  | 'BadList'
+  | 'BadBody'
   | 'BadRequest'
   | 'Unauthorized'
   | 'Forbidden'
   | 'ForbiddenForToken'
   | 'NotFound'
+  | 'TypeOrKeywordNotFound'
+  | 'KeywordNotFound'
   | 'TooManyRequests'
   | 'InternalError'
   | 'ContentNotClean'
   | 'ContentNotReadable'
+  | 'PreviewRefused'
   | 'UploadTooLarge'
+  | 'ContentTooLarge'
   | 'UploadState'
+  | 'UploadNotReceiving'
+  | 'UploadCompletionState'
+  | 'FileDeclared'
+  | 'KeywordsRefused'
+  | 'PinningCardNeeded'
+  | 'PinCompletionRefused'
   | 'UploadRefused'
   | 'PublishingUnavailable'
   | 'ValueRefused'
   | 'FileUploadRefused'
   | 'FileUploadOpenRefused'
+  | 'FileSaveRefused'
   | 'FileUploadPartsRefused'
   | 'FileKept'
   | 'AutofillImportState'
   | 'AutofillImportRefused'
   | 'ImportRefused'
+  | 'ZipTooLarge'
+  | 'ZipRefused'
+  | 'KeyUnavailable'
   | 'WebhookEndpointDisabled'
   | 'IdempotencyKeyReused'
   | 'ServiceUnavailable';
 export const PUBLIC_ERROR_ANSWERS: Readonly<Record<PublicErrorCode, PublicErrorAnswer>> = {
+  json_invalid: 'BadRequest',
   parameter_unknown: 'BadRequest',
   parameter_invalid: 'BadRequest',
-  cursor_invalid: 'BadRequest',
+  cursor_invalid: 'BadList',
   idempotency_key_missing: 'BadRequest',
   version_invalid: 'BadRequest',
   authentication_required: 'Unauthorized',
@@ -106,21 +119,23 @@ export const PUBLIC_ERROR_ANSWERS: Readonly<Record<PublicErrorCode, PublicErrorA
   content_not_clean: 'ContentNotClean',
   webhook_endpoint_disabled: 'WebhookEndpointDisabled',
   unscannable_not_acknowledged: 'ContentNotReadable',
+  preview_unavailable: 'PreviewRefused',
   key_unavailable: 'ContentNotReadable',
   idempotency_key_reused: 'IdempotencyKeyReused',
   rate_limit_exceeded: 'TooManyRequests',
   internal_error: 'InternalError',
   service_unavailable: 'ServiceUnavailable',
+  content_too_large: 'ContentTooLarge',
   upload_too_large: 'UploadTooLarge',
   upload_incomplete: 'UploadState',
   upload_not_receiving: 'UploadState',
-  upload_mismatch: 'UploadRefused',
+  upload_mismatch: 'FileUploadPartsRefused',
   storage_full: 'UploadRefused',
   subscription_required: 'UploadRefused',
   sharing_policy: 'UploadRefused',
   publish_under_team_key: 'UploadRefused',
   publish_too_large: 'UploadRefused',
-  pinning_card_needed: 'UploadRefused',
+  pinning_card_needed: 'PinningCardNeeded',
   publishing_unavailable: 'PublishingUnavailable',
   held: 'UploadState',
   invalid_keyword_value: 'ValueRefused',
@@ -129,10 +144,11 @@ export const PUBLIC_ERROR_ANSWERS: Readonly<Record<PublicErrorCode, PublicErrorA
   too_many_file_keywords: 'ValueRefused',
   declared_record: 'FileKept',
   ends_now: 'FileKept',
-  doc_type_not_found: 'NotFound',
-  keyword_not_found: 'NotFound',
+  doc_type_not_found: 'TypeOrKeywordNotFound',
+  keyword_not_found: 'TypeOrKeywordNotFound',
   autofill_import_running: 'AutofillImportState',
   too_many_jobs: 'AutofillImportRefused',
+  transfer_too_large: 'ZipTooLarge',
 };
 const ANSWER_OF_CODE: ReadonlyMap<string, PublicErrorAnswer> = new Map(
   Object.entries(PUBLIC_ERROR_ANSWERS),
@@ -163,6 +179,7 @@ export type PublicAnswer =
 export type PublicRefusal =
   | 'content_not_clean'
   | 'unscannable_not_acknowledged'
+  | 'preview_unavailable'
   | 'key_unavailable'
   | 'webhook_endpoint_disabled'
   | 'service_unavailable'
@@ -185,11 +202,16 @@ export type PublicRefusal =
   | 'declared_record'
   | 'ends_now'
   | 'autofill_import_running'
-  | 'too_many_jobs';
+  | 'too_many_jobs'
+  | 'transfer_too_large'
+  | 'resource_not_found'
+  | 'doc_type_not_found'
+  | 'keyword_not_found';
 export type PublicScope = Exclude<ApiKeyScope, 'scim'>;
 export interface PublicOperation {
   readonly id: string;
   readonly method: 'get' | 'post';
+  readonly keyless?: true;
   readonly path: string;
   readonly scope: PublicScope;
   readonly auth?: 'oauth';
@@ -327,6 +349,7 @@ export const PUBLIC_OPERATIONS = [
       schema: ApiSpace,
       example: { id: SPACE_ID, title: 'Finance', created_at: '2026-10-01T09:00:00.000Z' },
     },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'listSpaceItems',
@@ -338,6 +361,7 @@ export const PUBLIC_OPERATIONS = [
       'The folders and files at the root of a space the key was given as a whole, the oldest first, a page at a time. Nothing in the trash shows, and no shortcut to another place.',
     query: ListQuery,
     answer: { kind: 'json', schema: ApiItems, example: EXAMPLE_ITEMS },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'listFolderItems',
@@ -349,6 +373,7 @@ export const PUBLIC_OPERATIONS = [
       'The folders and files in a folder the key reaches, the oldest first, a page at a time. Nothing in the trash shows, and no shortcut to another place.',
     query: ListQuery,
     answer: { kind: 'json', schema: ApiItems, example: EXAMPLE_ITEMS },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'getItem',
@@ -358,6 +383,7 @@ export const PUBLIC_OPERATIONS = [
     summary: 'Read a folder or a file',
     description: 'A folder or a file the key reaches, while it is out of the trash.',
     answer: { kind: 'json', schema: ApiItem, example: EXAMPLE_FILE },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'getFileContent',
@@ -372,8 +398,14 @@ export const PUBLIC_OPERATIONS = [
       kind: 'redirect',
       example: 'https://content.example/01JCB6S8E9F0G1H2J3K4M5N6P7?signature=…',
     },
-    refusals: ['content_not_clean', 'unscannable_not_acknowledged', 'key_unavailable'],
+    refusals: [
+      'resource_not_found',
+      'content_not_clean',
+      'unscannable_not_acknowledged',
+      'key_unavailable',
+    ],
   },
+  ...FILE_READ_OPERATIONS,
   {
     id: 'listAuditEvents',
     method: 'get',
@@ -381,7 +413,7 @@ export const PUBLIC_OPERATIONS = [
     scope: 'audit',
     summary: "Read the team's audit trail",
     description:
-      'The team\'s audit events after the sequence number `after`, at most `limit`, as JSON lines, each event chained to the one before it by its hash, and last a checkpoint of the trail\'s head, signed with the key `GET /audit/public-key` gives. A page can hold fewer than `limit` events while more follow it; while they do, it answers `Link` with `rel="next"`, the page after it.',
+      'The team\'s audit events after the sequence number `after`, at most `limit`, as JSON lines, each event chained to the one before it by its hash, and last a checkpoint of the trail\'s head, signed with the keys `GET /audit/public-key` gives. A page can hold fewer than `limit` events while more follow it; while they do, it answers `Link` with `rel="next"`, the page after it.',
     query: PublicAuditQuery,
     answer: { kind: 'lines', schema: AuditLine, example: EXAMPLE_LINES },
   },
@@ -391,13 +423,17 @@ export const PUBLIC_OPERATIONS = [
     path: '/audit/public-key',
     scope: 'audit',
     summary: "The audit trail's signing key",
-    description: "The public key the trail's checkpoints are signed with, to verify an export by.",
+    description: "The public keys the trail's checkpoints are signed with, to verify an export by.",
     answer: {
       kind: 'json',
       schema: AuditPublicKey,
       example: {
         key_id: 'audit-2026-10',
         spki_pem: '-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n',
+        post_quantum: {
+          key_id: 'audit-pq-2026-12',
+          spki_pem: '-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n',
+        },
       },
     },
   },
@@ -421,7 +457,7 @@ export const PUBLIC_OPERATIONS = [
     summary: 'Read an event',
     description: "One of the team's events of the last 30 days, as its endpoints were sent it.",
     answer: { kind: 'json', schema: WebhookEvent, example: EXAMPLE_EVENT },
-    refusals: ['service_unavailable'],
+    refusals: ['resource_not_found', 'service_unavailable'],
   },
   {
     id: 'redeliverEvent',
@@ -433,11 +469,13 @@ export const PUBLIC_OPERATIONS = [
       "One of the team's events of the last 30 days, delivered again to the endpoint `webhook_endpoint_id` names, or to every endpoint the team keeps enabled: each is owed it afresh, from its first attempt. Answers the event. An endpoint that is off, or a team with none on, is `409 webhook_endpoint_disabled`.",
     body: { schema: RedeliverEvent, example: { webhook_endpoint_id: ENDPOINT_ID } },
     answer: { kind: 'json', schema: WebhookEvent, example: EXAMPLE_EVENT },
-    refusals: ['webhook_endpoint_disabled', 'service_unavailable'],
+    refusals: ['resource_not_found', 'webhook_endpoint_disabled', 'service_unavailable'],
   },
   ...KEYWORD_OPERATIONS,
   ...UPLOAD_OPERATIONS,
   ...FILE_UPLOAD_OPERATIONS,
   ...AUTOFILL_OPERATIONS,
   ...IMPORT_OPERATIONS,
+  ...UNPACKING_OPERATIONS,
+  ...ZIP_OPERATIONS,
 ] as const satisfies readonly PublicOperation[];

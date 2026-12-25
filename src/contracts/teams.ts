@@ -3,6 +3,7 @@ import { OrgUse } from './billing.js';
 import { Creator, Instant, PrincipalRef, OrgToken, Ulid } from './primitives.js';
 import { Count, PageQuery } from './service.js';
 import { OrgKind, OrgRole } from './orgs.js';
+import { ActOpening } from './act-opening.js';
 export const TEAM_PAGE_MAX = 100;
 export const TeamPageQuery = PageQuery.extend({
   limit: z.coerce.number().int().min(1).max(TEAM_PAGE_MAX).default(TEAM_PAGE_MAX),
@@ -11,6 +12,7 @@ export type TeamPageQuery = z.infer<typeof TeamPageQuery>;
 export const INVITED_ROLES = ['admin', 'member'] as const satisfies readonly OrgRole[];
 export const InvitedRole = z.enum(INVITED_ROLES);
 export type InvitedRole = z.infer<typeof InvitedRole>;
+export const TEAM_INVITATION_DAYS = 7;
 export const TeamName = z.string().trim().min(1).max(256);
 export const CreateTeam = z.object({ name: TeamName });
 export type CreateTeam = z.infer<typeof CreateTeam>;
@@ -58,6 +60,8 @@ export const DeleteAccountBody = z.strictObject({
     .refine((owners) => new Set(owners.map((owner) => owner.team_id)).size === owners.length, {
       message: 'Name each team once.',
     }),
+  opening: ActOpening,
+  person: Ulid,
 });
 export type DeleteAccountBody = z.infer<typeof DeleteAccountBody>;
 export const MemberRole = z.object({ role: OrgRole });

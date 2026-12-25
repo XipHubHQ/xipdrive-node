@@ -110,6 +110,7 @@ export const KEYWORD_OPERATIONS = [
     description:
       "Every value a file the key reaches holds, each with its keyword's name and kind, in the order of the names. Money is `{amount_minor, currency}`, a list's value its option's id. A keyword its team masks is read by a key as its last characters alone, `masked`.",
     answer: { kind: 'json', schema: ApiFileKeywords, example: EXAMPLE_KEYWORDS },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'listKeywords',
@@ -133,6 +134,7 @@ export const KEYWORD_OPERATIONS = [
         previous_cursor: KEYWORDS_CURSOR,
       },
     },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'listDocTypes',
@@ -159,6 +161,7 @@ export const KEYWORD_OPERATIONS = [
         previous_cursor: DOC_TYPES_CURSOR,
       },
     },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'setFileKeywords',
@@ -177,13 +180,15 @@ export const KEYWORD_OPERATIONS = [
     },
     answer: { kind: 'json', schema: ApiFileKeywords, example: EXAMPLE_KEYWORDS },
     refusals: [
+      'resource_not_found',
+      'keyword_not_found',
       'declared_record',
       'invalid_keyword_value',
       'keyword_required',
       'subscription_required',
       'too_many_file_keywords',
     ],
-    answerAt: { '422': 'ValueRefused' },
+    answerAt: { '404': 'KeywordNotFound', '409': 'FileDeclared', '422': 'KeywordsRefused' },
   },
   {
     id: 'setFileType',
@@ -199,6 +204,9 @@ export const KEYWORD_OPERATIONS = [
     },
     answer: { kind: 'json', schema: ApiFileKeywords, example: EXAMPLE_KEYWORDS },
     refusals: [
+      'resource_not_found',
+      'doc_type_not_found',
+      'keyword_not_found',
       'declared_record',
       'ends_now',
       'invalid_keyword_value',
@@ -207,6 +215,6 @@ export const KEYWORD_OPERATIONS = [
       'subscription_required',
       'too_many_file_keywords',
     ],
-    answerAt: { '422': 'ValueRefused' },
+    answerAt: { '404': 'TypeOrKeywordNotFound', '422': 'ValueRefused' },
   },
 ] as const satisfies readonly PublicOperation[];

@@ -9,6 +9,7 @@
  * client waits, raised at once; each refusal a `XipDriveError` with its code, `unknown` for one the
  * catalog lacks, for an answer with no error and for an error without `doc_url`. And an answer it
  * can't read: an error with its status and the words that say so, holding nothing of the answer.
+ * A value, a limit or a kind the API gained after this release is no such answer: it is read as sent.
  */
 import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -335,6 +336,54 @@ describe('the client’s unreadable answers', () => {
 
       await expectUnread(client.getFileContent({ file_id: ID }), answer.status);
     }
+  });
+});
+
+describe('the client’s reading of an answer holding more than it knows', () => {
+  /** A client whose every request is answered with `response`. */
+  function answeredBy(response: () => Response): Client {
+    return createClient({ apiKey: API_KEY, fetch: stubFetch(response).fetch });
+  }
+
+  it('answers a value its list doesn’t name, as sent', async () => {
+    const shown = jsonExample('getItem') as Readonly<Record<string, unknown>>;
+    const item = { ...shown, type: 'shortcut', scan: 'held' };
+    const client = answeredBy(() => jsonAnswer(item));
+
+    await expect(client.getItem({ item_id: ID })).resolves.toEqual(item);
+  });
+
+  it('answers a page holding an event of a type it doesn’t know, as sent', async () => {
+    const shown = jsonExample('listEvents') as { readonly data: readonly object[] };
+    const later = { id: ID, type: 'item.later', data: { item_id: ID } };
+    const page = { ...shown, data: [...shown.data, later] };
+    const client = answeredBy(() => jsonAnswer(page));
+
+    await expect(client.listEvents()).resolves.toEqual(page);
+  });
+
+  it('answers a line of the trail with a new value and one past a limit, as sent', async () => {
+    const [first = ''] = linesExample('listAuditEvents').split('\n');
+    const shown = JSON.parse(first) as Readonly<Record<string, unknown>>;
+    const line = { ...shown, outcome: 'held', client_agent: 'a'.repeat(600) };
+    const client = answeredBy(() => new Response(`${JSON.stringify(line)}\n`));
+
+    await expect(client.listAuditEvents()).resolves.toEqual({ lines: [line], next: null });
+  });
+
+  it('keeps a refusal’s code where it lists an API version the client doesn’t know', async () => {
+    const error = {
+      code: 'version_invalid',
+      details: [],
+      request_id: REQUEST_ID,
+      doc_url: 'https://developer.example.com/errors',
+      valid_versions: ['2099-01-01'],
+    };
+    const client = answeredBy(() => new Response(JSON.stringify({ error }), { status: 400 }));
+
+    const refusal = await refusalOf(client.getItem({ item_id: ID }));
+
+    expect(refusal).toMatchObject({ status: 400, code: 'version_invalid', error });
   });
 });
 

@@ -58,7 +58,7 @@ export const WEBHOOK_SEND_TIMEOUT_MS = 15000;
 export const WEBHOOK_FAILING_DAYS = 5;
 export const SECRET_OVERLAP_SECONDS = 86400;
 export const WebhookEndpointUrl = z
-  .url({ protocol: /^https$/, hostname: z.regexes.domain, normalize: true })
+  .url({ protocol: /^https$/, hostname: z.regexes.domain, normalize: true, abort: true })
   .max(2048)
   .refine((url) => {
     const parsed = new URL(url);

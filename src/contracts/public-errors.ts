@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import { ApiVersion } from './api-versions.js';
+import { Ulid } from './primitives.js';
 export const PUBLIC_ERROR_CODES = [
+  'json_invalid',
   'parameter_unknown',
   'parameter_invalid',
   'cursor_invalid',
@@ -12,7 +15,9 @@ export const PUBLIC_ERROR_CODES = [
   'resource_not_found',
   'content_not_clean',
   'webhook_endpoint_disabled',
+  'content_too_large',
   'unscannable_not_acknowledged',
+  'preview_unavailable',
   'key_unavailable',
   'idempotency_key_reused',
   'rate_limit_exceeded',
@@ -40,11 +45,23 @@ export const PUBLIC_ERROR_CODES = [
   'keyword_not_found',
   'autofill_import_running',
   'too_many_jobs',
+  'transfer_too_large',
 ] as const;
 export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
+export const PublicApiError = z.object({
+  error: z.looseObject({
+    code: z.string(),
+    details: z.array(z.object({ path: z.string() })),
+    request_id: Ulid,
+    doc_url: z.url(),
+    valid_versions: z.array(ApiVersion).optional(),
+    limit_bytes: z.number().int().positive().optional(),
+  }),
+});
+export type PublicApiError = z.infer<typeof PublicApiError>;
 export const PUBLIC_JOB_FAILURE_CODES = [
   'autofill_import_invalid',
-  'transfer_too_large',
+  'zip_empty',
   'archive_refused',
   'import_index_invalid',
   'import_index_missing',
@@ -55,9 +72,9 @@ export type PublicJobFailureCode = (typeof PUBLIC_JOB_FAILURE_CODES)[number];
 export const PUBLIC_JOB_FAILURE_WORDS: Readonly<Record<PublicJobFailureCode, string>> = {
   autofill_import_invalid:
     "The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.",
-  transfer_too_large: 'The file took longer to read than a job may take.',
+  zip_empty: "Every file asked for was left out; the ZIP's `left_out` gives each one's reason.",
   archive_refused:
-    'The zip holds more files and folders than an import reads, the zip or a file in it inflates past the bytes or the ratio allowed, or it is no archive it can read.',
+    'The zip holds more files and folders than a job reads, the zip or a file in it inflates past the bytes or the ratio allowed, one of its paths is not allowed, a file in it is encrypted or a link, or it is no archive a job can read.',
   import_index_invalid:
     "The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.",
   import_index_missing: "The zip holds no file at the index's path; nothing is made.",
@@ -70,7 +87,7 @@ export const PublicJobFailure = z.strictObject({
     .enum([...PUBLIC_ERROR_CODES, ...PUBLIC_JOB_FAILURE_CODES])
     .describe(
       [
-        "Why the job failed: a code of the public API's errors, or one a job alone carries:",
+        "Why the job failed: `transfer_too_large`, where it took longer than a job may, so ask again with fewer or smaller files; another code of the public API's errors; or one a job alone carries:",
         ...PUBLIC_JOB_FAILURE_CODES.map(
           (code) => `- \`${code}\`: ${PUBLIC_JOB_FAILURE_WORDS[code]}`,
         ),

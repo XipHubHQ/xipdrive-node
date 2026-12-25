@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { namedOnce } from './commands.js';
 import { FILE_KEYWORDS_MAX } from './keywords.js';
-import { Ulid } from './primitives.js';
+import { Instant, Ulid } from './primitives.js';
 import type { PublicOperation } from './public-api.js';
 import { ApiItem } from './public-items.js';
 import { ApiValuesToSet } from './public-keywords.js';
@@ -37,6 +37,15 @@ export const CompleteApiFileUpload = z
     namedOnce(body.values ?? [], body.clear ?? [], 'clear', context);
   });
 export type CompleteApiFileUpload = z.infer<typeof CompleteApiFileUpload>;
+export const ApiFileUploadStatus = z.enum(['receiving', 'completed', 'ended']);
+export type ApiFileUploadStatus = z.infer<typeof ApiFileUploadStatus>;
+export const ApiFileUpload = z.object({
+  id: Ulid,
+  status: ApiFileUploadStatus,
+  file_id: Ulid.nullable(),
+  expires_at: Instant,
+});
+export type ApiFileUpload = z.infer<typeof ApiFileUpload>;
 const UPLOAD_ID = '01JCB8D4E5F6G7H8J9K0M1N2P3';
 const FILE_ID = '01JCB8E5F6G7H8J9K0M1N2P3Q4';
 const SPACE_ID = '01JCB8F6G7H8J9K0M1N2P3Q4R5';
@@ -69,10 +78,36 @@ export const FILE_UPLOAD_OPERATIONS = [
           },
         ],
       },
-      created: null,
+      created: `/file-uploads/${UPLOAD_ID}`,
     },
-    refusals: ['upload_too_large', 'storage_full', 'subscription_required', 'key_unavailable'],
+    refusals: [
+      'resource_not_found',
+      'upload_too_large',
+      'storage_full',
+      'subscription_required',
+      'key_unavailable',
+    ],
     answerAt: { '422': 'FileUploadOpenRefused' },
+  },
+  {
+    id: 'getFileUpload',
+    method: 'get',
+    path: '/file-uploads/{upload_id}',
+    scope: 'files',
+    summary: 'Read a file upload',
+    description:
+      'Where an upload stands: `receiving` while it takes its parts, which it may still do for a time after `expires_at`; `completed` once its file is made, which `file_id` names, one erased since too; or `ended`, when it made no file and never will.',
+    answer: {
+      kind: 'json',
+      schema: ApiFileUpload,
+      example: {
+        id: UPLOAD_ID,
+        status: 'completed',
+        file_id: FILE_ID,
+        expires_at: '2026-11-03T14:05:09.123Z',
+      },
+    },
+    refusals: ['resource_not_found'],
   },
   {
     id: 'signFileUploadParts',
@@ -101,12 +136,13 @@ export const FILE_UPLOAD_OPERATIONS = [
       },
     },
     refusals: [
+      'resource_not_found',
       'upload_not_receiving',
       'upload_mismatch',
       'subscription_required',
       'key_unavailable',
     ],
-    answerAt: { '422': 'FileUploadPartsRefused' },
+    answerAt: { '409': 'UploadNotReceiving', '422': 'FileUploadPartsRefused' },
   },
   {
     id: 'completeFileUpload',
@@ -143,6 +179,9 @@ export const FILE_UPLOAD_OPERATIONS = [
       created: `/items/${FILE_ID}`,
     },
     refusals: [
+      'resource_not_found',
+      'doc_type_not_found',
+      'keyword_not_found',
       'upload_incomplete',
       'upload_not_receiving',
       'upload_mismatch',
@@ -153,6 +192,10 @@ export const FILE_UPLOAD_OPERATIONS = [
       'too_many_file_keywords',
       'key_unavailable',
     ],
-    answerAt: { '422': 'FileUploadRefused' },
+    answerAt: {
+      '404': 'TypeOrKeywordNotFound',
+      '409': 'UploadCompletionState',
+      '422': 'FileUploadRefused',
+    },
   },
 ] as const satisfies readonly PublicOperation[];

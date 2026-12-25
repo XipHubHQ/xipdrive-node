@@ -6,14 +6,16 @@ import { ItemName, ListedItem } from './items.js';
 import { ItemKeywords, MaskShown } from './keywords.js';
 import { Assignee, Instant, PAGE_MAX, PersonShown, Ulid } from './primitives.js';
 import { NameRule, PlainRefusalCode } from './refusals.js';
-import { HostRef, Space, SpaceKind } from './spaces.js';
+import { HostRef, Space, SpaceKind, SpaceTitle } from './spaces.js';
 import { ListedVersion } from './versions.js';
 export const CreateSpace = z.object({
   kind: SpaceKind.exclude(['personal']),
-  title: z.string().trim().min(1).max(256),
+  title: SpaceTitle,
   host_ref: HostRef.nullable(),
 });
 export type CreateSpace = z.infer<typeof CreateSpace>;
+export const RenameSpace = z.object({ title: SpaceTitle });
+export type RenameSpace = z.infer<typeof RenameSpace>;
 export const CommandRequest = z.object({
   command: Command,
   upload_id: Ulid.nullable(),
@@ -55,6 +57,7 @@ export const TrashedItem = z.object({
   item: ListedItem,
   trashed_by_name: z.string().min(1).nullable(),
   parent_name: ItemName.nullable(),
+  others_can_open: z.boolean(),
 });
 export type TrashedItem = z.infer<typeof TrashedItem>;
 export const TrashPage = z.object({
@@ -91,7 +94,9 @@ export const ServiceErrorCode = z.enum([
   'invalid_request',
   'unauthorized',
   'unknown_org',
+  'app_update_required',
   'org_changed',
+  'person_changed',
   'operation_reused',
   'host_ref_taken',
   'upload_mismatch',
@@ -102,6 +107,7 @@ export const ServiceErrorCode = z.enum([
   'unscannable_not_acknowledged',
   'archive_refused',
   'transfer_too_large',
+  'zip_empty',
   'too_many_jobs',
   'preview_unavailable',
   'pages_unavailable',
@@ -110,6 +116,7 @@ export const ServiceErrorCode = z.enum([
   'not_rewindable',
   'at_out_of_range',
   'held',
+  'space_not_empty',
   'retained',
   'disposition_changed',
   'certificate_under_way',
@@ -139,6 +146,7 @@ export const ServiceErrorCode = z.enum([
   'email_unchanged',
   'email_taken',
   'email_held_by_company',
+  'password_set',
   'two_step_code_incorrect',
   'backup_code_incorrect',
   'two_step_expired',
@@ -147,6 +155,7 @@ export const ServiceErrorCode = z.enum([
   'two_step_on',
   'two_step_off',
   'two_step_required',
+  'too_many_teams',
   'text_code_incorrect',
   'text_code_expired',
   'phone_not_textable',
@@ -203,6 +212,7 @@ export const ServiceErrorCode = z.enum([
   'link_paused',
   'too_many_api_keys',
   'api_key_revoked',
+  'team_closed',
   'scim_owner_required',
   'key_owner_required',
   'key_connected',
@@ -217,6 +227,8 @@ export const ServiceErrorCode = z.enum([
   'too_many_doc_types',
   'doc_type_in_use',
   'doc_type_not_found',
+  'type_suggestion_closed',
+  'type_suggestion_count_changed',
   'folder_template_name_taken',
   'too_many_folder_templates',
   'folder_template_not_found',
@@ -254,6 +266,8 @@ export const ServiceErrorCode = z.enum([
   'version_invalid',
   'cursor_invalid',
   'parameter_unknown',
+  'json_invalid',
+  'content_too_large',
   'export_too_large',
   'capture_setting',
   'too_many_mentions',
@@ -329,6 +343,7 @@ export const ApiError = z.object({
     annotation_count: z.number().int().nonnegative().optional(),
     folder_count: z.number().int().nonnegative().optional(),
     rule_count: z.number().int().nonnegative().optional(),
+    type_rule_count: z.number().int().nonnegative().optional(),
     template_count: z.number().int().nonnegative().optional(),
     type_count: z.number().int().nonnegative().optional(),
     autofill_set_id: Ulid.optional(),
@@ -341,6 +356,7 @@ export const ApiError = z.object({
     principal: z.string().optional(),
     expires_at: Instant.optional(),
     rule: NameRule.optional(),
+    limit_bytes: z.number().int().positive().optional(),
     right: z.string().optional(),
     step_index: z.number().int().nonnegative().optional(),
     assignee: Assignee.optional(),

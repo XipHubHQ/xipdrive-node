@@ -5,7 +5,7 @@ import { PropertyKey, PropertyValue, Tags } from './metadata.js';
 import { Instant, Ulid } from './primitives.js';
 import { Content, VersionNote } from './versions.js';
 const Numbered = z.boolean().optional();
-const KeywordIds = z.array(Ulid).max(FILE_KEYWORDS_MAX);
+export const KeywordIds = z.array(Ulid).max(FILE_KEYWORDS_MAX);
 export function namedOnce(
   set: readonly Pick<FileKeywordValue, 'keyword_id'>[],
   ids: readonly Ulid[],
@@ -125,13 +125,18 @@ export const WriteProperties = z.object({
   set: z.record(PropertyKey, PropertyValue),
   remove: z.array(PropertyKey),
 });
-export const SetType = z.object({
-  op: z.literal('set_type'),
-  item_id: Ulid,
-  doc_type_id: Ulid.nullable(),
-  confirm_ends_now: z.boolean().optional(),
-  values: KeywordValuesToSet.optional(),
-});
+export const SetType = z
+  .object({
+    op: z.literal('set_type'),
+    item_id: Ulid,
+    doc_type_id: Ulid.nullable(),
+    confirm_ends_now: z.boolean().optional(),
+    values: KeywordValuesToSet.optional(),
+    clear: KeywordIds.optional(),
+  })
+  .superRefine((command, context) =>
+    namedOnce(command.values ?? [], command.clear ?? [], 'clear', context),
+  );
 export const SetKeywords = z
   .object({
     op: z.literal('set_keywords'),

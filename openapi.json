@@ -3,7 +3,7 @@
   "info": {
     "title": "XipDrive API",
     "version": "2026-09-26",
-    "description": "XipDrive's public API: a team's files, its audit trail, its events and uploads pinned to IPFS.\n\nSend the key as `Authorization: Bearer <key>`. A `files` key reads the folder or space its admin gave it, as a viewer, which lists and reads, or a downloader, which also downloads; an `audit` key reads the team's audit trail; an `events` key reads the events the team's webhook endpoints were sent, and has one sent again; a `pins` key uploads files, each pinned to IPFS, and pins content IDs through the IPFS Pinning Service API at `/pins`. Each key may ask 600 requests every 60 seconds; past that, `429` says when to ask again.\n\nName the version you built against in `Xip-Version`. Every answer names the version that served it.\n\nA `POST` takes an `Idempotency-Key`: the same request sent again with it is answered as the first was, and does nothing again, but for the part URLs `createUpload` and `signUploadParts` answer, signed anew each time. The pinning API takes none, as its standard has it."
+    "description": "XipDrive's public API: a team's files, its audit trail, its events and uploads pinned to IPFS.\n\nSend the key as `Authorization: Bearer <key>`. A `files` key reads the folder or space its admin gave it, as a viewer, which lists and reads, or a downloader, which also downloads; an `audit` key reads the team's audit trail; an `events` key reads the events the team's webhook endpoints were sent, and has one sent again; a `pins` key uploads files, each pinned to IPFS, and pins content IDs through the IPFS Pinning Service API at `/pins`. Each key may ask 600 requests every 60 seconds; past that, `429` says when to ask again.\n\nName the version you built against in `Xip-Version`. Every answer names the version that served it.\n\nA `POST` takes an `Idempotency-Key`: the same request sent again with it is answered as the first was, and does nothing again, but for the part URLs `createUpload` and `signUploadParts` answer, signed anew each time. A `POST` that changes nothing, `batchReadFiles`, `searchFiles`, `signFileDownload`, `signFilePreview`, `readFileWords` and `signFilePage`, takes none, and neither does the pinning API, as its standard has it."
   },
   "servers": [{ "url": "https://api.xipdrive.com" }],
   "security": [{ "apiKey": [] }],
@@ -60,7 +60,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -140,7 +140,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -220,7 +220,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -272,7 +272,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -319,7 +319,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadQuery" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -330,11 +330,382 @@
         }
       }
     },
+    "/files/batch-read": {
+      "post": {
+        "operationId": "batchReadFiles",
+        "summary": "Read up to 100 files at once",
+        "description": "Each file's details, virus check and small picture, one result for each id, in the order sent. An id that names no file the key reaches out of the trash fails with `resource_not_found`, and the others are still answered.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [{ "$ref": "#/components/parameters/XipVersion" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BatchReadFiles" },
+              "example": { "ids": ["01JCB6S8E9F0G1H2J3K4M5N6P7", "01JCB8H1J2K3M4N5P6Q7R8S9T0"] }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BatchReadFilesAnswer" },
+                "example": {
+                  "succeeded": 1,
+                  "failed": 1,
+                  "results": [
+                    {
+                      "index": 0,
+                      "status": "succeeded",
+                      "data": {
+                        "id": "01JCB6S8E9F0G1H2J3K4M5N6P7",
+                        "type": "file",
+                        "space_id": "01JCB6Q2T7V8W9X0Y1Z2A3B4C5",
+                        "parent_id": null,
+                        "name": "Q3 board pack.pdf",
+                        "created_at": "2026-11-02T14:05:09.123Z",
+                        "size_bytes": 2483117,
+                        "media_type": "application/pdf",
+                        "doc_type": null,
+                        "scan": "clean",
+                        "thumbnail": {
+                          "url": "https://content.example/01JCB6S8E9F0G1H2J3K4M5N6P7?signature=…",
+                          "expires_at": "2026-11-02T14:20:09.123Z"
+                        },
+                        "rendering": false
+                      }
+                    },
+                    {
+                      "index": 1,
+                      "status": "failed",
+                      "error": {
+                        "code": "resource_not_found",
+                        "details": [],
+                        "request_id": "01JCB8J2K3M4N5P6Q7R8S9T0V1",
+                        "doc_url": "https://developer.xipdrive.com/docs/api/#error-NotFound"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadBody" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/files/search": {
+      "post": {
+        "operationId": "searchFiles",
+        "summary": "Search up to 2,000 files by their words",
+        "description": "Which of the files named hold some words, at most ten, the best match by their text first, each with its best page and the words around the match. A file fits where one page holds every word of one query. A number after a slash stays joined to what stands before it, as in 12/31/2026 or Q4/2026. It looks only in files the key may download, and tells how many of those named it couldn't look in. The words travel in the body and are kept nowhere. A search that would take longer than a few seconds is given up as `service_unavailable`. A team may search 120 times a minute, across all its keys.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [{ "$ref": "#/components/parameters/XipVersion" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SearchFiles" },
+              "example": {
+                "ids": ["01JCB6S8E9F0G1H2J3K4M5N6P7", "01JCB8H1J2K3M4N5P6Q7R8S9T0"],
+                "queries": ["notice period", "renewal terms"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchFilesAnswer" },
+                "example": {
+                  "results": [
+                    {
+                      "id": "01JCB6S8E9F0G1H2J3K4M5N6P7",
+                      "page": 3,
+                      "snippet": "either party may end it on a notice period of ninety days"
+                    }
+                  ],
+                  "searched": 1,
+                  "not_ready": 0,
+                  "without_words": 0,
+                  "not_found": 1
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadBody" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/files/{file_id}/sign-download": {
+      "post": {
+        "operationId": "signFileDownload",
+        "summary": "Sign a download under a name",
+        "description": "A signed address that saves a file's current version under `name`, or under the file's own name without it, for a key given it as a downloader. It works for 15 minutes and needs no key. A file the virus scanner found infected, or has not checked yet, does not download; one it could not check downloads with `acknowledge_unscannable`.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SignDownload" },
+              "example": { "name": "Q3 board pack.pdf" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SignedAddress" },
+                "example": {
+                  "url": "https://content.example/01JCB6S8E9F0G1H2J3K4M5N6P7?signature=…",
+                  "expires_at": "2026-11-02T14:20:09.123Z"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadBody" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/ContentNotClean" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/ContentNotReadable" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/files/{file_id}/sign-preview": {
+      "post": {
+        "operationId": "signFilePreview",
+        "summary": "Sign a preview under a name",
+        "description": "A signed address a browser shows in a tab or a frame, for a key given the file as a downloader. It works for 15 minutes and needs no key. A PDF, a picture, a video, a sound and plain text show as themselves, an Office file as a PDF, and an iPhone photo or a TIFF as a picture, as the file's own name tells; `name` changes only what it is called. Only a file found clean has one, and one of another kind, or still being drawn, is refused `preview_unavailable`.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SignPreview" },
+              "example": { "name": "Q3 board pack.pdf" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SignedPreview" },
+                "example": {
+                  "url": "https://content.example/01JCB6S8E9F0G1H2J3K4M5N6P7?signature=…",
+                  "expires_at": "2026-11-02T14:20:09.123Z",
+                  "media_type": "application/pdf"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadBody" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/ContentNotClean" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/PreviewRefused" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/files/{file_id}/read-words": {
+      "post": {
+        "operationId": "readFileWords",
+        "summary": "Read a file's words",
+        "description": "The words of a file's current version, page by page, from a page and a place within it, for a key that may download it: send `next` back to read on. A file that isn't clean or has no words is answered, not refused.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReadWords" },
+              "example": { "from_page": 1, "max_characters": 20000 }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FileWords" },
+                "example": {
+                  "version_id": "01JCB9K3M4N5P6Q7R8S9T0V1W2",
+                  "pages": [
+                    { "page": 1, "text": "Dear parents, the trip leaves at 8:15 …" },
+                    { "page": 2, "text": null }
+                  ],
+                  "next": null,
+                  "page_count": 2,
+                  "words": "reading",
+                  "truncated": false,
+                  "scan": "clean"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadBody" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/KeyUnavailable" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/files/{file_id}/sign-page": {
+      "post": {
+        "operationId": "signFilePage",
+        "summary": "Sign a page as a picture",
+        "description": "A signed address of one page of a file's current version as a picture, for a key that may download it. While `rendering` is true, ask again after `retry_after_seconds`. A file that isn't clean or has no pages is answered, not refused. A photo's one page is a picture of it, never the file itself.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SignPage" },
+              "example": { "page": 1 }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SignedPage" },
+                "example": {
+                  "version_id": "01JCB9K3M4N5P6Q7R8S9T0V1W2",
+                  "picture": null,
+                  "rendering": true,
+                  "retry_after_seconds": 2,
+                  "page_count": 45,
+                  "scan": "clean"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadBody" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/KeyUnavailable" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
     "/audit/events": {
       "get": {
         "operationId": "listAuditEvents",
         "summary": "Read the team's audit trail",
-        "description": "The team's audit events after the sequence number `after`, at most `limit`, as JSON lines, each event chained to the one before it by its hash, and last a checkpoint of the trail's head, signed with the key `GET /audit/public-key` gives. A page can hold fewer than `limit` events while more follow it; while they do, it answers `Link` with `rel=\"next\"`, the page after it.\n\nScope: `audit`.",
+        "description": "The team's audit events after the sequence number `after`, at most `limit`, as JSON lines, each event chained to the one before it by its hash, and last a checkpoint of the trail's head, signed with the keys `GET /audit/public-key` gives. A page can hold fewer than `limit` events while more follow it; while they do, it answers `Link` with `rel=\"next\"`, the page after it.\n\nScope: `audit`.",
         "tags": ["Audit"],
         "parameters": [
           {
@@ -342,7 +713,13 @@
             "in": "query",
             "required": false,
             "description": "The sequence number of the last event already read; 0 for the first.",
-            "schema": { "default": 0, "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "format": "int64"
+            }
           },
           {
             "name": "limit",
@@ -374,10 +751,9 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadQuery" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -387,7 +763,7 @@
       "get": {
         "operationId": "getAuditPublicKey",
         "summary": "The audit trail's signing key",
-        "description": "The public key the trail's checkpoints are signed with, to verify an export by.\n\nScope: `audit`.",
+        "description": "The public keys the trail's checkpoints are signed with, to verify an export by.\n\nScope: `audit`.",
         "tags": ["Audit"],
         "parameters": [{ "$ref": "#/components/parameters/XipVersion" }],
         "responses": {
@@ -405,15 +781,18 @@
                 "schema": { "$ref": "#/components/schemas/AuditPublicKey" },
                 "example": {
                   "key_id": "audit-2026-10",
-                  "spki_pem": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"
+                  "spki_pem": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n",
+                  "post_quantum": {
+                    "key_id": "audit-pq-2026-12",
+                    "spki_pem": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"
+                  }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadVersion" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -516,10 +895,9 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/ServiceUnavailable" }
@@ -572,7 +950,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -643,6 +1021,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/WebhookEndpointDisabled" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" },
@@ -703,7 +1082,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -772,7 +1151,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -839,7 +1218,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -917,9 +1296,10 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/FileKept" },
-          "422": { "$ref": "#/components/responses/ValueRefused" },
+          "404": { "$ref": "#/components/responses/KeywordNotFound" },
+          "409": { "$ref": "#/components/responses/FileDeclared" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/KeywordsRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -994,8 +1374,9 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
+          "404": { "$ref": "#/components/responses/TypeOrKeywordNotFound" },
           "409": { "$ref": "#/components/responses/FileKept" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/ValueRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1053,7 +1434,7 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "402": { "$ref": "#/components/responses/UploadRefused" },
+          "402": { "$ref": "#/components/responses/PinningCardNeeded" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "413": { "$ref": "#/components/responses/UploadTooLarge" },
@@ -1123,8 +1504,9 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/UploadState" },
-          "422": { "$ref": "#/components/responses/UploadRefused" },
+          "409": { "$ref": "#/components/responses/UploadNotReceiving" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/FileUploadPartsRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -1193,11 +1575,12 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "402": { "$ref": "#/components/responses/UploadRefused" },
+          "402": { "$ref": "#/components/responses/PinningCardNeeded" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/UploadState" },
-          "422": { "$ref": "#/components/responses/UploadRefused" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/PinCompletionRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/PublishingUnavailable" }
@@ -1247,7 +1630,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -1283,7 +1666,12 @@
               "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
-              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" },
+              "Location": {
+                "description": "The path of what the request made.",
+                "schema": { "type": "string" },
+                "example": "/file-uploads/01JCB8D4E5F6G7H8J9K0M1N2P3"
+              }
             },
             "content": {
               "application/json": {
@@ -1311,6 +1699,52 @@
           "404": { "$ref": "#/components/responses/NotFound" },
           "413": { "$ref": "#/components/responses/UploadTooLarge" },
           "422": { "$ref": "#/components/responses/FileUploadOpenRefused" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/file-uploads/{upload_id}": {
+      "get": {
+        "operationId": "getFileUpload",
+        "summary": "Read a file upload",
+        "description": "Where an upload stands: `receiving` while it takes its parts, which it may still do for a time after `expires_at`; `completed` once its file is made, which `file_id` names, one erased since too; or `ended`, when it made no file and never will.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FileUpload" },
+                "example": {
+                  "id": "01JCB8D4E5F6G7H8J9K0M1N2P3",
+                  "status": "completed",
+                  "file_id": "01JCB8E5F6G7H8J9K0M1N2P3Q4",
+                  "expires_at": "2026-11-03T14:05:09.123Z"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadParameter" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -1375,7 +1809,8 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/UploadState" },
+          "409": { "$ref": "#/components/responses/UploadNotReceiving" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/FileUploadPartsRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1448,8 +1883,9 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/UploadState" },
+          "404": { "$ref": "#/components/responses/TypeOrKeywordNotFound" },
+          "409": { "$ref": "#/components/responses/UploadCompletionState" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/FileUploadRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1522,10 +1958,9 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -1589,6 +2024,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/AutofillImportState" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/AutofillImportRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1639,7 +2075,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -1705,6 +2141,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/ContentNotClean" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/ImportRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1754,10 +2191,280 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/BadParameter" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/files/{file_id}/unpack": {
+      "post": {
+        "operationId": "unpackFile",
+        "summary": "Take a zip apart into files",
+        "description": "Asks for each file in a zip to be made a file of its own, and answers `202` with the unpacking. No folder is made: each new file goes at the root of the key's space, or in the key's folder, under its own ID, and the unpacking lists its ID, its path in the zip and its size. A folder with nothing in it is not listed, and what a Mac or Windows adds to a zip by itself is left out. A zip holds at most 2,000 files and folders, and 10 GiB once unpacked. The unpacking waits for the zip's virus check, then checks the whole zip before it makes a file. Each new file has a virus check of its own.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UnpackFile" },
+              "example": { "max_size_bytes": 5368709120 }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" },
+              "Location": {
+                "description": "The path of the job the request began.",
+                "schema": { "type": "string" },
+                "example": "/unpackings/01JCBA3D4E5F6G7H8J9K0M1N2P"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Unpacking" },
+                "example": {
+                  "id": "01JCBA3D4E5F6G7H8J9K0M1N2P",
+                  "file_id": "01JCBA2C3D4E5F6G7H8J9K0M1N",
+                  "status": "processing",
+                  "created_at": "2026-11-02T14:05:09.123Z",
+                  "completed_at": null,
+                  "files": {
+                    "data": [],
+                    "has_more": false,
+                    "next_cursor": null,
+                    "previous_cursor": null
+                  },
+                  "failure": null
+                }
+              }
+            }
+          },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/ContentNotClean" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
+          "422": { "$ref": "#/components/responses/ImportRefused" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/unpackings/{unpacking_id}": {
+      "get": {
+        "operationId": "getUnpacking",
+        "summary": "Read an unpacking",
+        "description": "The key's own unpacking as it stands, with the files it made, a page at a time. Ask every few seconds until `status` is no longer `processing`. The files a `failed` one lists were made, and stay. It can be read for 24 hours after it completes or fails, and doesn't need the zip, which you may erase once `status` has settled.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "unpacking_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Items per page, 1 to 100; 20 unless given.",
+            "schema": { "default": 20, "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "description": "The page after this cursor: a page's `next_cursor`.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 256 }
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "required": false,
+            "description": "The page before this cursor: a page's `previous_cursor`.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 256 }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Unpacking" },
+                "example": {
+                  "id": "01JCBA3D4E5F6G7H8J9K0M1N2P",
+                  "file_id": "01JCBA2C3D4E5F6G7H8J9K0M1N",
+                  "status": "completed",
+                  "created_at": "2026-11-02T14:05:09.123Z",
+                  "completed_at": "2026-11-02T14:05:41.870Z",
+                  "files": {
+                    "data": [
+                      {
+                        "id": "01JCBA4E5F6G7H8J9K0M1N2P3Q",
+                        "path": "Taxes/2025/W-2.pdf",
+                        "size_bytes": 482113
+                      }
+                    ],
+                    "has_more": false,
+                    "next_cursor": null,
+                    "previous_cursor": "WyJ1bnBhY2tpbmc6MDFKQ0JBM0Q0RTVGNkc3SDhKOUswTTFOMlAiLCIwMUpDQkE0RTVGNkc3SDhKOUswTTFOMlAzUSJd"
+                  },
+                  "failure": null
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadList" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/zips": {
+      "post": {
+        "operationId": "createZip",
+        "summary": "Make a ZIP of a list of files",
+        "description": "Asks for a ZIP of up to 2,000 files and 10 GiB, each file at the path you give, and answers `202` with the ZIP, `processing`. Its files are stored, not compressed. A file that cannot go in is left out and named in `left_out`, and the others still go in. Each file needs a key given it as a downloader. A refusal is kept under its `Idempotency-Key`, so after `too_many_jobs`, with three ZIPs or imports of the key still running, ask again with a new one.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateZip" },
+              "example": {
+                "name": "Smith family.zip",
+                "files": [
+                  { "id": "01JCB6S8E9F0G1H2J3K4M5N6P7", "path": "Taxes/2025/W-2.pdf" },
+                  { "id": "01JCB8H1J2K3M4N5P6Q7R8S9T0", "path": "Taxes/2025/1099.pdf" }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" },
+              "Location": {
+                "description": "The path of the job the request began.",
+                "schema": { "type": "string" },
+                "example": "/zips/01JCBA3D4E5F6G7H8J9K0M1N2P"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Zip" },
+                "example": {
+                  "id": "01JCBA3D4E5F6G7H8J9K0M1N2P",
+                  "status": "processing",
+                  "created_at": "2026-11-02T14:05:09.123Z",
+                  "completed_at": null,
+                  "url": null,
+                  "expires_at": null,
+                  "left_out": [],
+                  "failure": null
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "413": { "$ref": "#/components/responses/ZipTooLarge" },
+          "422": { "$ref": "#/components/responses/ZipRefused" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/zips/{zip_id}": {
+      "get": {
+        "operationId": "getZip",
+        "summary": "Read a ZIP",
+        "description": "The ZIP as it stands: ask every second or two until `status` is no longer `processing`. Once it is `completed`, `url` saves it with no key until `expires_at`, 15 minutes after it was made, when the ZIP ends too. It ends at once when a file in it is erased. It answers `404` once a file in it has parts blacked out, and to a key that may no longer download one. A ZIP that `failed` says why in `failure`: after any code but `zip_empty` and `transfer_too_large`, ask for it again.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "parameters": [
+          {
+            "name": "zip_id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Id" }
+          },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Zip" },
+                "example": {
+                  "id": "01JCBA3D4E5F6G7H8J9K0M1N2P",
+                  "status": "completed",
+                  "created_at": "2026-11-02T14:05:09.123Z",
+                  "completed_at": "2026-11-02T14:05:12.456Z",
+                  "url": "https://content.example/01JCBA3D4E5F6G7H8J9K0M1N2P?signature=…",
+                  "expires_at": "2026-11-02T14:20:12.456Z",
+                  "left_out": [{ "id": "01JCB8H1J2K3M4N5P6Q7R8S9T0", "code": "unscanned" }],
+                  "failure": null
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadParameter" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/KeyUnavailable" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -1889,7 +2596,8 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/UploadState" },
+          "409": { "$ref": "#/components/responses/UploadNotReceiving" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/FileUploadPartsRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1959,8 +2667,72 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/UploadState" },
+          "409": { "$ref": "#/components/responses/UploadCompletionState" },
+          "413": { "$ref": "#/components/responses/ContentTooLarge" },
           "422": { "$ref": "#/components/responses/FileUploadRefused" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/my/file-saves": {
+      "post": {
+        "operationId": "createMyFileSave",
+        "summary": "Save a file from a link",
+        "description": "The file at a public https address copied into a space or a folder the person may add to, up to 25 MB, past which the answer is `upload_too_large`. Up to 3 redirects are followed, each to a public https address, and no cookie or credential is sent. A web page is refused, `parameter_invalid`, where `name` ends as another kind of file does, or where a redirect led to it and `name` doesn't end as a page's does, unless the site sends it as an attachment. The file is an upload of the person's, `scan` `unscanned` until the virus check has answered. One person may ask 30 times every 60 seconds.\n\nScope: `files`.",
+        "tags": ["Files"],
+        "security": [{ "oauth2": ["files"] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/XipVersion" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateMyFileSave" },
+              "example": {
+                "url": "https://files.example.com/reports/q3.pdf",
+                "name": "q3.pdf",
+                "folder_id": "01JCB8G7H8J9K0M1N2P3Q4R5S6"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "headers": {
+              "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+              "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Item" },
+                "example": {
+                  "id": "01JCB8E5F6G7H8J9K0M1N2P3Q4",
+                  "type": "file",
+                  "space_id": "01JCB8F6G7H8J9K0M1N2P3Q4R5",
+                  "parent_id": "01JCB8G7H8J9K0M1N2P3Q4R5S6",
+                  "name": "q3.pdf",
+                  "created_at": "2026-11-02T14:05:09.123Z",
+                  "size_bytes": 524288,
+                  "media_type": "application/pdf",
+                  "doc_type": null,
+                  "scan": "unscanned"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/ForbiddenForToken" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": { "$ref": "#/components/responses/UploadTooLarge" },
+          "422": { "$ref": "#/components/responses/FileSaveRefused" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -2021,10 +2793,9 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/ForbiddenForToken" },
-          "404": { "$ref": "#/components/responses/NotFound" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -2094,10 +2865,9 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/ForbiddenForToken" },
-          "404": { "$ref": "#/components/responses/NotFound" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
@@ -2140,7 +2910,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -2221,7 +2991,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -2302,7 +3072,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadList" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -2355,7 +3125,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadParameter" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -2403,7 +3173,7 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": { "$ref": "#/components/responses/BadQuery" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/ForbiddenForToken" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -3173,8 +3943,113 @@
       }
     },
     "responses": {
+      "BadVersion": {
+        "description": "`version_invalid`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "version_invalid",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-BadRequest",
+                "valid_versions": ["2026-09-26"]
+              }
+            }
+          }
+        }
+      },
+      "BadParameter": {
+        "description": "`parameter_invalid` or `version_invalid`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "version_invalid",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-BadRequest",
+                "valid_versions": ["2026-09-26"]
+              }
+            }
+          }
+        }
+      },
+      "BadQuery": {
+        "description": "`parameter_unknown`, `parameter_invalid` or `version_invalid`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "version_invalid",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-BadRequest",
+                "valid_versions": ["2026-09-26"]
+              }
+            }
+          }
+        }
+      },
+      "BadList": {
+        "description": "`parameter_unknown`, `parameter_invalid`, `cursor_invalid` or `version_invalid`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "version_invalid",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-BadRequest",
+                "valid_versions": ["2026-09-26"]
+              }
+            }
+          }
+        }
+      },
+      "BadBody": {
+        "description": "`json_invalid`, `parameter_unknown`, `parameter_invalid` or `version_invalid`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "version_invalid",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-BadRequest",
+                "valid_versions": ["2026-09-26"]
+              }
+            }
+          }
+        }
+      },
       "BadRequest": {
-        "description": "`parameter_unknown`, `parameter_invalid`, `cursor_invalid`, `idempotency_key_missing` or `version_invalid`.",
+        "description": "`json_invalid`, `parameter_unknown`, `parameter_invalid`, `idempotency_key_missing` or `version_invalid`.",
         "headers": {
           "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
           "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
@@ -3256,7 +4131,7 @@
         }
       },
       "NotFound": {
-        "description": "`resource_not_found`, `doc_type_not_found` or `keyword_not_found`.",
+        "description": "`resource_not_found`.",
         "headers": {
           "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
           "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
@@ -3270,6 +4145,46 @@
                 "details": [],
                 "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
                 "doc_url": "https://developer.xipdrive.com/docs/api/#error-NotFound"
+              }
+            }
+          }
+        }
+      },
+      "TypeOrKeywordNotFound": {
+        "description": "`resource_not_found`, `doc_type_not_found` or `keyword_not_found`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "doc_type_not_found",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-TypeOrKeywordNotFound"
+              }
+            }
+          }
+        }
+      },
+      "KeywordNotFound": {
+        "description": "`resource_not_found` or `keyword_not_found`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "keyword_not_found",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-TypeOrKeywordNotFound"
               }
             }
           }
@@ -3359,6 +4274,26 @@
           }
         }
       },
+      "PreviewRefused": {
+        "description": "`preview_unavailable` or `key_unavailable`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "preview_unavailable",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-PreviewRefused"
+              }
+            }
+          }
+        }
+      },
       "WebhookEndpointDisabled": {
         "description": "`webhook_endpoint_disabled`.",
         "headers": {
@@ -3420,7 +4355,7 @@
         }
       },
       "UploadTooLarge": {
-        "description": "`upload_too_large`.",
+        "description": "`upload_too_large` or `content_too_large`.",
         "headers": {
           "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
           "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
@@ -3434,6 +4369,26 @@
                 "details": [],
                 "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
                 "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadTooLarge"
+              }
+            }
+          }
+        }
+      },
+      "ContentTooLarge": {
+        "description": "`content_too_large`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "content_too_large",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-ContentTooLarge"
               }
             }
           }
@@ -3459,8 +4414,68 @@
           }
         }
       },
+      "UploadNotReceiving": {
+        "description": "`upload_not_receiving`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "upload_not_receiving",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadState"
+              }
+            }
+          }
+        }
+      },
+      "UploadCompletionState": {
+        "description": "`upload_incomplete` or `upload_not_receiving`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "upload_incomplete",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadState"
+              }
+            }
+          }
+        }
+      },
       "UploadRefused": {
-        "description": "`upload_mismatch`, `storage_full`, `subscription_required`, `sharing_policy`, `publish_under_team_key`, `publish_too_large`, `pinning_card_needed`, `key_unavailable` or `idempotency_key_reused`.",
+        "description": "`storage_full`, `subscription_required`, `sharing_policy`, `publish_under_team_key`, `publish_too_large`, `key_unavailable` or `idempotency_key_reused`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "storage_full",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadRefused"
+              }
+            }
+          }
+        }
+      },
+      "PinCompletionRefused": {
+        "description": "`upload_mismatch`, `subscription_required`, `sharing_policy`, `publish_under_team_key`, `publish_too_large`, `key_unavailable` or `idempotency_key_reused`.",
         "headers": {
           "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
           "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
@@ -3473,7 +4488,27 @@
                 "code": "upload_mismatch",
                 "details": [],
                 "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
-                "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadRefused"
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-FileUploadPartsRefused"
+              }
+            }
+          }
+        }
+      },
+      "PinningCardNeeded": {
+        "description": "`pinning_card_needed`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "pinning_card_needed",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-PinningCardNeeded"
               }
             }
           }
@@ -3533,6 +4568,26 @@
                 "code": "upload_mismatch",
                 "details": [],
                 "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-FileUploadPartsRefused"
+              }
+            }
+          }
+        }
+      },
+      "FileSaveRefused": {
+        "description": "`storage_full`, `subscription_required`, `keyword_required`, `keywords_required`, `key_unavailable` or `idempotency_key_reused`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "storage_full",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
                 "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadRefused"
               }
             }
@@ -3573,7 +4628,7 @@
                 "code": "upload_mismatch",
                 "details": [],
                 "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
-                "doc_url": "https://developer.xipdrive.com/docs/api/#error-UploadRefused"
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-FileUploadPartsRefused"
               }
             }
           }
@@ -3594,6 +4649,46 @@
                 "details": [],
                 "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
                 "doc_url": "https://developer.xipdrive.com/docs/api/#error-FileKept"
+              }
+            }
+          }
+        }
+      },
+      "FileDeclared": {
+        "description": "`declared_record`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "declared_record",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-FileKept"
+              }
+            }
+          }
+        }
+      },
+      "KeywordsRefused": {
+        "description": "`invalid_keyword_value`, `keyword_required`, `too_many_file_keywords`, `subscription_required` or `idempotency_key_reused`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "invalid_keyword_value",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-ValueRefused"
               }
             }
           }
@@ -3658,6 +4753,66 @@
             }
           }
         }
+      },
+      "ZipTooLarge": {
+        "description": "`transfer_too_large` or `content_too_large`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "transfer_too_large",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-ZipTooLarge"
+              }
+            }
+          }
+        }
+      },
+      "ZipRefused": {
+        "description": "`key_unavailable`, `too_many_jobs` or `idempotency_key_reused`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "too_many_jobs",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-AutofillImportRefused"
+              }
+            }
+          }
+        }
+      },
+      "KeyUnavailable": {
+        "description": "`key_unavailable`.",
+        "headers": {
+          "Xip-Version": { "$ref": "#/components/headers/XipVersion" },
+          "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": {
+              "error": {
+                "code": "key_unavailable",
+                "details": [],
+                "request_id": "01JCB7A1B2C3D4E5F6G7H8J9K0",
+                "doc_url": "https://developer.xipdrive.com/docs/api/#error-ContentNotReadable"
+              }
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -3691,7 +4846,7 @@
           },
           "size_bytes": {
             "anyOf": [
-              { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              { "type": "integer", "minimum": 0, "maximum": 9007199254740991, "format": "int64" },
               { "type": "null" }
             ]
           },
@@ -3751,6 +4906,504 @@
         "required": ["data", "has_more", "next_cursor", "previous_cursor"],
         "additionalProperties": false
       },
+      "BatchReadFiles": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "The ids of the files; each is answered in its place."
+          }
+        },
+        "required": ["ids"],
+        "additionalProperties": false
+      },
+      "BatchReadFilesAnswer": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
+          "results": {
+            "maxItems": 100,
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BatchReadFilesResult" }
+          }
+        },
+        "required": ["succeeded", "failed", "results"],
+        "additionalProperties": false
+      },
+      "BatchReadFilesResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
+              "status": { "type": "string", "const": "succeeded" },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "id": { "$ref": "#/components/schemas/Id" },
+                  "type": { "type": "string", "enum": ["folder", "file"] },
+                  "space_id": { "$ref": "#/components/schemas/Id" },
+                  "parent_id": {
+                    "anyOf": [{ "$ref": "#/components/schemas/Id" }, { "type": "null" }]
+                  },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 1024 },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                  },
+                  "size_bytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "media_type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 255,
+                        "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "doc_type": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": { "$ref": "#/components/schemas/Id" },
+                          "name": { "type": "string", "minLength": 1, "maxLength": 100 }
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "scan": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["unscanned", "clean", "infected", "unscannable"]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "thumbnail": {
+                    "anyOf": [{ "$ref": "#/components/schemas/SignedAddress" }, { "type": "null" }],
+                    "description": "A signed address of its small picture, a WebP at most 640 pixels on its long side, which works for 15 minutes with no key; none where it has none, is not clean, or the key may not download it."
+                  },
+                  "rendering": {
+                    "type": "boolean",
+                    "description": "True while its small picture is being drawn: ask again for a few minutes at most. A file not checked yet gets its picture once it is found clean. On a clean file, `thumbnail` null and `rendering` false mean it gets none."
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "space_id",
+                  "parent_id",
+                  "name",
+                  "created_at",
+                  "size_bytes",
+                  "media_type",
+                  "doc_type",
+                  "scan",
+                  "thumbnail",
+                  "rendering"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["index", "status", "data"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
+              "status": { "type": "string", "const": "failed" },
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string" },
+                  "details": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "path": { "type": "string" } },
+                      "required": ["path"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "request_id": { "$ref": "#/components/schemas/Id" },
+                  "doc_url": { "type": "string", "format": "uri" },
+                  "valid_versions": {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["2026-09-26"] }
+                  },
+                  "limit_bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "format": "int64"
+                  }
+                },
+                "required": ["code", "details", "request_id", "doc_url"],
+                "additionalProperties": {}
+              }
+            },
+            "required": ["index", "status", "error"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "SearchFiles": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 2000,
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Id" },
+            "description": "The ids of the files to look in; one sent twice counts once."
+          },
+          "queries": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "description": "Each a word or a few. A file fits where one of its pages holds every word of one of them, in any order, whether in capitals or not. Each is read as plain words, so a quote, `OR` or a minus sign means nothing."
+          }
+        },
+        "required": ["ids", "queries"],
+        "additionalProperties": false
+      },
+      "SearchFilesAnswer": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "maxItems": 10,
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FoundFile" }
+          },
+          "searched": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Files looked in whose reading is over. A page that couldn't be read isn't looked in, and no count tells it.",
+            "format": "int64"
+          },
+          "not_ready": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Files still being checked or read, or whose words are out of reach for now. One being read is looked in as far as its words go, so a result may name it. Ask again later.",
+            "format": "int64"
+          },
+          "without_words": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Files with none to look in: read and found with none, couldn't be read, of a kind that's never read, or waited for longer than a day.",
+            "format": "int64"
+          },
+          "not_found": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Ids the key reaches no file by: another team's, deleted, in the trash, no file at all, or one it may not download.",
+            "format": "int64"
+          }
+        },
+        "required": ["results", "searched", "not_ready", "without_words", "not_found"],
+        "additionalProperties": false
+      },
+      "FoundFile": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The file's best page for the words, counted from 1.",
+            "format": "int64"
+          },
+          "snippet": {
+            "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 300 }, { "type": "null" }],
+            "description": "The words around the match on that page."
+          }
+        },
+        "required": ["id", "page", "snippet"],
+        "additionalProperties": false
+      },
+      "SignDownload": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F/\\\\]*$",
+            "description": "The name to save or show the file under, kept nowhere. A computer opens a saved file by its ending, so keep the real one."
+          },
+          "acknowledge_unscannable": {
+            "description": "true to download a file the virus scanner could not check, its warning acknowledged.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignPreview": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F/\\\\]*$",
+            "description": "The name to save or show the file under, kept nowhere. A computer opens a saved file by its ending, so keep the real one."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignedPreview": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+          },
+          "media_type": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$"
+          }
+        },
+        "required": ["url", "expires_at", "media_type"],
+        "additionalProperties": false
+      },
+      "ReadWords": {
+        "type": "object",
+        "properties": {
+          "from_page": {
+            "description": "The page to begin at, counted from 1; 1 unless given.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
+          "from_offset": {
+            "description": "How much of that page was given already, in UTF-16 units, as JavaScript's `length` counts; 0 unless given.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+          },
+          "max_characters": {
+            "description": "The most to give, in the same units; 20,000 unless given, which holds any one page whole.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "additionalProperties": false
+      },
+      "FileWords": {
+        "type": "object",
+        "properties": {
+          "version_id": {
+            "description": "The file's version this was read from, the current one as it was asked: where it differs from an earlier answer's, the file was saved over between them.",
+            "$ref": "#/components/schemas/Id"
+          },
+          "pages": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "format": "int64"
+                },
+                "text": { "type": ["string", "null"] }
+              },
+              "required": ["page", "text"],
+              "additionalProperties": false
+            },
+            "description": "The pages in order, at most 500 in one answer, each with its words or the part of them asked for. `text` is null where the page isn't in yet, couldn't be read or is never read, and empty only where the page was read and holds nothing."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "from_page": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "format": "int64"
+                  },
+                  "from_offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "format": "int64"
+                  }
+                },
+                "required": ["from_page", "from_offset"],
+                "additionalProperties": false
+              },
+              { "type": "null" }
+            ],
+            "description": "Where the words go on, to send back as it stands; null at the end."
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
+              { "type": "null" }
+            ],
+            "description": "How many pages there are; null while that isn't known and where there are none."
+          },
+          "words": {
+            "type": "string",
+            "enum": ["ready", "reading", "none", "failed", "never"],
+            "description": "What became of the file's words: `ready`, it has words; `reading`, they are not all read yet; `none`, it was read, and no words were found in it; `failed`, they could not be read; `never`, a file of its kind or size, or with its scan's verdict, isn't read."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True where the words stop before the file does: a page holds at most 20,000 characters, a file 1,500,000 across its pages, and a scan is read to its 1,000th page."
+          },
+          "scan": {
+            "type": "string",
+            "enum": ["unscanned", "clean", "infected", "unscannable"],
+            "description": "The file's virus check, as a batch read gives it: words are given only of a clean file."
+          }
+        },
+        "required": ["version_id", "pages", "next", "page_count", "words", "truncated", "scan"],
+        "additionalProperties": false
+      },
+      "SignPage": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "description": "The page, counted from 1; 1 unless given.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignedPage": {
+        "type": "object",
+        "properties": {
+          "version_id": {
+            "description": "The file's version the page is of, named as `read-words` names it.",
+            "$ref": "#/components/schemas/Id"
+          },
+          "picture": {
+            "anyOf": [{ "$ref": "#/components/schemas/SignedAddress" }, { "type": "null" }],
+            "description": "A signed address of the page as a picture, a WebP at most 2,048 pixels on its long side, which works for 5 minutes with no key; null where there is none yet or at all."
+          },
+          "rendering": {
+            "type": "boolean",
+            "description": "True while the page is on its way, so ask again."
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
+              { "type": "null" }
+            ],
+            "description": "How long to wait before asking again; null where nothing is on its way."
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
+              { "type": "null" }
+            ],
+            "description": "How many pages there are; null while that isn't known and where there are none."
+          },
+          "scan": {
+            "type": "string",
+            "enum": ["unscanned", "clean", "infected", "unscannable"],
+            "description": "The file's virus check, as a batch read gives it: a picture is given only of a clean file."
+          }
+        },
+        "required": [
+          "version_id",
+          "picture",
+          "rendering",
+          "retry_after_seconds",
+          "page_count",
+          "scan"
+        ],
+        "additionalProperties": false
+      },
+      "SignedAddress": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+          }
+        },
+        "required": ["url", "expires_at"],
+        "additionalProperties": false
+      },
       "FileKeywords": {
         "type": "object",
         "properties": {
@@ -3779,7 +5432,8 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
-                              "description": "The amount, an integer in its currency's minor unit."
+                              "description": "The amount, an integer in its currency's minor unit.",
+                              "format": "int64"
                             },
                             "currency": {
                               "type": "string",
@@ -3959,7 +5613,8 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The amount, an integer in its currency's minor unit."
+                          "description": "The amount, an integer in its currency's minor unit.",
+                          "format": "int64"
                         },
                         "currency": {
                           "type": "string",
@@ -4012,7 +5667,8 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The amount, an integer in its currency's minor unit."
+                          "description": "The amount, an integer in its currency's minor unit.",
+                          "format": "int64"
                         },
                         "currency": {
                           "type": "string",
@@ -4044,7 +5700,12 @@
             "type": "object",
             "properties": {
               "org_id": { "$ref": "#/components/schemas/Id" },
-              "seq": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              "seq": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
               "at": {
                 "type": "string",
                 "format": "date-time",
@@ -4113,7 +5774,12 @@
             "type": "object",
             "properties": {
               "org_id": { "$ref": "#/components/schemas/Id" },
-              "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
               "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
               "at": {
                 "type": "string",
@@ -4122,6 +5788,8 @@
               },
               "key_id": { "type": "string", "minLength": 1 },
               "signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+              "pq_key_id": { "type": "string", "minLength": 1 },
+              "pq_signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
               "kind": { "type": "string", "const": "checkpoint" }
             },
             "required": ["org_id", "seq", "hash", "at", "key_id", "signature", "kind"],
@@ -4133,7 +5801,16 @@
         "type": "object",
         "properties": {
           "key_id": { "type": "string", "minLength": 1 },
-          "spki_pem": { "type": "string" }
+          "spki_pem": { "type": "string" },
+          "post_quantum": {
+            "type": "object",
+            "properties": {
+              "key_id": { "type": "string", "minLength": 1 },
+              "spki_pem": { "type": "string" }
+            },
+            "required": ["key_id", "spki_pem"],
+            "additionalProperties": false
+          }
         },
         "required": ["key_id", "spki_pem"],
         "additionalProperties": false
@@ -4153,7 +5830,12 @@
             "type": "object",
             "properties": {
               "space_id": { "$ref": "#/components/schemas/Id" },
-              "seq": { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              "seq": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
               "change_id": { "$ref": "#/components/schemas/Id" },
               "op": {
                 "type": "string",
@@ -4256,7 +5938,8 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "The file's size in bytes."
+            "description": "The file's size in bytes.",
+            "format": "int64"
           },
           "media_type": {
             "description": "Its media type, such as `image/png`; `application/octet-stream` without it.",
@@ -4268,12 +5951,48 @@
         "required": ["size_bytes"],
         "additionalProperties": false
       },
+      "CreateMyFileSave": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The file's https address, which anyone may read."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The file's name in its folder or space: a character no name may hold is replaced, and a name taken there is numbered apart."
+          },
+          "space_id": {
+            "description": "The space whose root the file goes into; or `folder_id`.",
+            "$ref": "#/components/schemas/Id"
+          },
+          "folder_id": {
+            "description": "The folder the file goes into; or `space_id`.",
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": ["url", "name"],
+        "additionalProperties": false
+      },
       "Upload": {
         "type": "object",
         "properties": {
           "id": { "$ref": "#/components/schemas/Id" },
-          "size_bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "part_size_bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
+          "part_size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
           "part_count": { "type": "integer", "minimum": 1, "maximum": 10000 },
           "expires_at": {
             "type": "string",
@@ -4412,7 +6131,8 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The amount, an integer in its currency's minor unit."
+                          "description": "The amount, an integer in its currency's minor unit.",
+                          "format": "int64"
                         },
                         "currency": {
                           "type": "string",
@@ -4440,6 +6160,21 @@
         "required": ["name", "parts"],
         "additionalProperties": false
       },
+      "FileUpload": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "status": { "type": "string", "enum": ["receiving", "completed", "ended"] },
+          "file_id": { "anyOf": [{ "$ref": "#/components/schemas/Id" }, { "type": "null" }] },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+          }
+        },
+        "required": ["id", "status", "file_id", "expires_at"],
+        "additionalProperties": false
+      },
       "AutofillSets": {
         "type": "object",
         "properties": {
@@ -4457,7 +6192,12 @@
                   "type": "array",
                   "items": { "$ref": "#/components/schemas/Id" }
                 },
-                "row_count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                "row_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "format": "int64"
+                },
                 "last_import": {
                   "anyOf": [
                     {
@@ -4475,7 +6215,8 @@
                         "row_count": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "format": "int64"
                         }
                       },
                       "required": ["at", "item_id", "row_count"],
@@ -4527,6 +6268,7 @@
                   "code": {
                     "type": "string",
                     "enum": [
+                      "json_invalid",
                       "parameter_unknown",
                       "parameter_invalid",
                       "cursor_invalid",
@@ -4539,7 +6281,9 @@
                       "resource_not_found",
                       "content_not_clean",
                       "webhook_endpoint_disabled",
+                      "content_too_large",
                       "unscannable_not_acknowledged",
+                      "preview_unavailable",
                       "key_unavailable",
                       "idempotency_key_reused",
                       "rate_limit_exceeded",
@@ -4567,15 +6311,16 @@
                       "keyword_not_found",
                       "autofill_import_running",
                       "too_many_jobs",
-                      "autofill_import_invalid",
                       "transfer_too_large",
+                      "autofill_import_invalid",
+                      "zip_empty",
                       "archive_refused",
                       "import_index_invalid",
                       "import_index_missing",
                       "import_notes_forbidden",
                       "import_stopped"
                     ],
-                    "description": "Why the job failed: a code of the public API's errors, or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `transfer_too_large`: The file took longer to read than a job may take.\n- `archive_refused`: The zip holds more files and folders than an import reads, the zip or a file in it inflates past the bytes or the ratio allowed, or it is no archive it can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
+                    "description": "Why the job failed: `transfer_too_large`, where it took longer than a job may, so ask again with fewer or smaller files; another code of the public API's errors; or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `zip_empty`: Every file asked for was left out; the ZIP's `left_out` gives each one's reason.\n- `archive_refused`: The zip holds more files and folders than a job reads, the zip or a file in it inflates past the bytes or the ratio allowed, one of its paths is not allowed, a file in it is encrypted or a link, or it is no archive a job can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
                   }
                 },
                 "required": ["code"],
@@ -4591,13 +6336,23 @@
                 "properties": {
                   "line": {
                     "anyOf": [
-                      { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
                       { "type": "null" }
                     ]
                   },
                   "column": {
                     "anyOf": [
-                      { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
                       { "type": "null" }
                     ]
                   },
@@ -4630,7 +6385,12 @@
                   "keyword": { "type": ["string", "null"] },
                   "earlier_line": {
                     "anyOf": [
-                      { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
                       { "type": "null" }
                     ]
                   }
@@ -4652,7 +6412,7 @@
           },
           "row_count": {
             "anyOf": [
-              { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              { "type": "integer", "minimum": 0, "maximum": 9007199254740991, "format": "int64" },
               { "type": "null" }
             ]
           }
@@ -4672,6 +6432,11 @@
             "minLength": 1,
             "maxLength": 4096,
             "description": "The path in the zip of the CSV file that names each file's type and values."
+          },
+          "pages": {
+            "description": "Where a mark hides words in a PDF: `kept` leaves the file as it is, so people can still find and copy the hidden words, and `pictured` turns all its pages into pictures, so nobody can read them. Used only while the team asks at each import. Left out, it's `kept`.",
+            "type": "string",
+            "enum": ["kept", "pictured"]
           }
         },
         "required": ["file_id", "index"],
@@ -4684,18 +6449,33 @@
           "state": { "type": "string", "enum": ["reading", "importing", "done", "failed"] },
           "lines": {
             "anyOf": [
-              { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              { "type": "integer", "minimum": 0, "maximum": 9007199254740991, "format": "int64" },
               { "type": "null" }
             ]
           },
-          "made": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "skipped": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "made": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
           "unnamed": {
             "anyOf": [
               {
                 "type": "object",
                 "properties": {
-                  "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "format": "int64"
+                  },
                   "first": { "maxItems": 20, "type": "array", "items": { "type": "string" } }
                 },
                 "required": ["count", "first"],
@@ -4711,13 +6491,23 @@
                 "properties": {
                   "line": {
                     "anyOf": [
-                      { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
                       { "type": "null" }
                     ]
                   },
                   "column": {
                     "anyOf": [
-                      { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
                       { "type": "null" }
                     ]
                   },
@@ -4756,7 +6546,12 @@
                   "type": { "type": ["string", "null"] },
                   "limit": {
                     "anyOf": [
-                      { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "format": "int64"
+                      },
                       { "type": "null" }
                     ]
                   }
@@ -4779,7 +6574,12 @@
           },
           "stopped_line": {
             "anyOf": [
-              { "type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740991 },
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
+              },
               { "type": "null" }
             ]
           },
@@ -4788,6 +6588,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "json_invalid",
                   "parameter_unknown",
                   "parameter_invalid",
                   "cursor_invalid",
@@ -4800,7 +6601,9 @@
                   "resource_not_found",
                   "content_not_clean",
                   "webhook_endpoint_disabled",
+                  "content_too_large",
                   "unscannable_not_acknowledged",
+                  "preview_unavailable",
                   "key_unavailable",
                   "idempotency_key_reused",
                   "rate_limit_exceeded",
@@ -4828,15 +6631,16 @@
                   "keyword_not_found",
                   "autofill_import_running",
                   "too_many_jobs",
-                  "autofill_import_invalid",
                   "transfer_too_large",
+                  "autofill_import_invalid",
+                  "zip_empty",
                   "archive_refused",
                   "import_index_invalid",
                   "import_index_missing",
                   "import_notes_forbidden",
                   "import_stopped"
                 ],
-                "description": "Why the job failed: a code of the public API's errors, or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `transfer_too_large`: The file took longer to read than a job may take.\n- `archive_refused`: The zip holds more files and folders than an import reads, the zip or a file in it inflates past the bytes or the ratio allowed, or it is no archive it can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
+                "description": "Why the job failed: `transfer_too_large`, where it took longer than a job may, so ask again with fewer or smaller files; another code of the public API's errors; or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `zip_empty`: Every file asked for was left out; the ZIP's `left_out` gives each one's reason.\n- `archive_refused`: The zip holds more files and folders than a job reads, the zip or a file in it inflates past the bytes or the ratio allowed, one of its paths is not allowed, a file in it is encrypted or a link, or it is no archive a job can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
               },
               { "type": "null" }
             ],
@@ -4850,6 +6654,7 @@
                   "code": {
                     "type": "string",
                     "enum": [
+                      "json_invalid",
                       "parameter_unknown",
                       "parameter_invalid",
                       "cursor_invalid",
@@ -4862,7 +6667,9 @@
                       "resource_not_found",
                       "content_not_clean",
                       "webhook_endpoint_disabled",
+                      "content_too_large",
                       "unscannable_not_acknowledged",
+                      "preview_unavailable",
                       "key_unavailable",
                       "idempotency_key_reused",
                       "rate_limit_exceeded",
@@ -4890,15 +6697,16 @@
                       "keyword_not_found",
                       "autofill_import_running",
                       "too_many_jobs",
-                      "autofill_import_invalid",
                       "transfer_too_large",
+                      "autofill_import_invalid",
+                      "zip_empty",
                       "archive_refused",
                       "import_index_invalid",
                       "import_index_missing",
                       "import_notes_forbidden",
                       "import_stopped"
                     ],
-                    "description": "Why the job failed: a code of the public API's errors, or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `transfer_too_large`: The file took longer to read than a job may take.\n- `archive_refused`: The zip holds more files and folders than an import reads, the zip or a file in it inflates past the bytes or the ratio allowed, or it is no archive it can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
+                    "description": "Why the job failed: `transfer_too_large`, where it took longer than a job may, so ask again with fewer or smaller files; another code of the public API's errors; or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `zip_empty`: Every file asked for was left out; the ZIP's `left_out` gives each one's reason.\n- `archive_refused`: The zip holds more files and folders than a job reads, the zip or a file in it inflates past the bytes or the ratio allowed, one of its paths is not allowed, a file in it is encrypted or a link, or it is no archive a job can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
                   }
                 },
                 "required": ["code"],
@@ -4918,6 +6726,319 @@
           "fault",
           "stopped_line",
           "stopped_by",
+          "failure"
+        ],
+        "additionalProperties": false
+      },
+      "UnpackFile": {
+        "type": "object",
+        "properties": {
+          "max_size_bytes": {
+            "description": "The most bytes the files may hold together, such as the room your client has left. A zip whose files declare more makes none, and fails with `storage_full`.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UnpackedFile": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "path": {
+            "type": "string",
+            "description": "The file's path in the zip, its folders split by `/`."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          }
+        },
+        "required": ["id", "path", "size_bytes"],
+        "additionalProperties": false
+      },
+      "Unpacking": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "file_id": { "description": "The zip.", "$ref": "#/components/schemas/Id" },
+          "status": { "type": "string", "enum": ["processing", "completed", "failed"] },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+              },
+              { "type": "null" }
+            ],
+            "description": "When it completed or failed; null while it is processing."
+          },
+          "files": {
+            "type": "object",
+            "properties": {
+              "data": { "type": "array", "items": { "$ref": "#/components/schemas/UnpackedFile" } },
+              "has_more": { "type": "boolean" },
+              "next_cursor": { "type": ["string", "null"] },
+              "previous_cursor": { "type": ["string", "null"] }
+            },
+            "required": ["data", "has_more", "next_cursor", "previous_cursor"],
+            "additionalProperties": false,
+            "description": "The files made. Read them once `status` has settled. A file erased since is no longer listed, and its cursor still works."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "json_invalid",
+                      "parameter_unknown",
+                      "parameter_invalid",
+                      "cursor_invalid",
+                      "idempotency_key_missing",
+                      "version_invalid",
+                      "authentication_required",
+                      "authentication_failed",
+                      "insufficient_scope",
+                      "two_step_required",
+                      "resource_not_found",
+                      "content_not_clean",
+                      "webhook_endpoint_disabled",
+                      "content_too_large",
+                      "unscannable_not_acknowledged",
+                      "preview_unavailable",
+                      "key_unavailable",
+                      "idempotency_key_reused",
+                      "rate_limit_exceeded",
+                      "internal_error",
+                      "service_unavailable",
+                      "upload_too_large",
+                      "upload_incomplete",
+                      "upload_not_receiving",
+                      "upload_mismatch",
+                      "storage_full",
+                      "subscription_required",
+                      "sharing_policy",
+                      "publish_under_team_key",
+                      "publish_too_large",
+                      "pinning_card_needed",
+                      "publishing_unavailable",
+                      "held",
+                      "invalid_keyword_value",
+                      "keyword_required",
+                      "keywords_required",
+                      "too_many_file_keywords",
+                      "declared_record",
+                      "ends_now",
+                      "doc_type_not_found",
+                      "keyword_not_found",
+                      "autofill_import_running",
+                      "too_many_jobs",
+                      "transfer_too_large",
+                      "autofill_import_invalid",
+                      "zip_empty",
+                      "archive_refused",
+                      "import_index_invalid",
+                      "import_index_missing",
+                      "import_notes_forbidden",
+                      "import_stopped"
+                    ],
+                    "description": "Why the job failed: `transfer_too_large`, where it took longer than a job may, so ask again with fewer or smaller files; another code of the public API's errors; or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `zip_empty`: Every file asked for was left out; the ZIP's `left_out` gives each one's reason.\n- `archive_refused`: The zip holds more files and folders than a job reads, the zip or a file in it inflates past the bytes or the ratio allowed, one of its paths is not allowed, a file in it is encrypted or a link, or it is no archive a job can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
+                  }
+                },
+                "required": ["code"],
+                "additionalProperties": false
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["id", "file_id", "status", "created_at", "completed_at", "files", "failure"],
+        "additionalProperties": false
+      },
+      "CreateZip": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The name the browser saves the ZIP under; `download.zip` unless given.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F/\\\\]*$"
+          },
+          "files": {
+            "minItems": 1,
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "description": "The file's id.", "$ref": "#/components/schemas/Id" },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\\\]*$",
+                  "description": "Where the file goes in the ZIP: its folders, at most 64, each followed by `/`, then its name. It has no `/` at its start or its end, no two together, no part that is only dots and spaces, no backslash or control character, and no drive such as `C:` at its start. No path repeats another or is a folder of another, and two that differ only in capitals, in how an accent is typed or in the dots and spaces at the end of a part are the same."
+                }
+              },
+              "required": ["id", "path"],
+              "additionalProperties": false
+            },
+            "description": "The files, each at its newest version. The same file may be given twice, under two paths, and each counts."
+          },
+          "acknowledge_unscannable": {
+            "description": "true to put in the files the virus scanner could not check, its warning acknowledged.",
+            "type": "boolean"
+          }
+        },
+        "required": ["files"],
+        "additionalProperties": false
+      },
+      "Zip": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "status": { "type": "string", "enum": ["processing", "completed", "failed"] },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+              },
+              { "type": "null" }
+            ],
+            "description": "When it was made; null while it has not been."
+          },
+          "url": {
+            "anyOf": [{ "type": "string", "format": "uri" }, { "type": "null" }],
+            "description": "Once `completed`, the address that saves it, with no key; null before."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+              },
+              { "type": "null" }
+            ],
+            "description": "When `url` and the ZIP end, 15 minutes after it was made; null while it has not been."
+          },
+          "left_out": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "#/components/schemas/Id" },
+                "code": {
+                  "type": "string",
+                  "enum": ["unscanned", "infected", "unscannable", "closed", "resource_not_found"],
+                  "description": "Why it was left out:\n- `unscanned`: the virus scanner has not checked it yet.\n- `infected`: the virus scanner found it infected.\n- `unscannable`: the virus scanner could not check it, and the request did not acknowledge it.\n- `closed`: nobody can ever open it.\n- `resource_not_found`: the key can download no such file."
+                }
+              },
+              "required": ["id", "code"],
+              "additionalProperties": false
+            },
+            "description": "Each file left out, once; empty while `processing`, and final from then on."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "json_invalid",
+                      "parameter_unknown",
+                      "parameter_invalid",
+                      "cursor_invalid",
+                      "idempotency_key_missing",
+                      "version_invalid",
+                      "authentication_required",
+                      "authentication_failed",
+                      "insufficient_scope",
+                      "two_step_required",
+                      "resource_not_found",
+                      "content_not_clean",
+                      "webhook_endpoint_disabled",
+                      "content_too_large",
+                      "unscannable_not_acknowledged",
+                      "preview_unavailable",
+                      "key_unavailable",
+                      "idempotency_key_reused",
+                      "rate_limit_exceeded",
+                      "internal_error",
+                      "service_unavailable",
+                      "upload_too_large",
+                      "upload_incomplete",
+                      "upload_not_receiving",
+                      "upload_mismatch",
+                      "storage_full",
+                      "subscription_required",
+                      "sharing_policy",
+                      "publish_under_team_key",
+                      "publish_too_large",
+                      "pinning_card_needed",
+                      "publishing_unavailable",
+                      "held",
+                      "invalid_keyword_value",
+                      "keyword_required",
+                      "keywords_required",
+                      "too_many_file_keywords",
+                      "declared_record",
+                      "ends_now",
+                      "doc_type_not_found",
+                      "keyword_not_found",
+                      "autofill_import_running",
+                      "too_many_jobs",
+                      "transfer_too_large",
+                      "autofill_import_invalid",
+                      "zip_empty",
+                      "archive_refused",
+                      "import_index_invalid",
+                      "import_index_missing",
+                      "import_notes_forbidden",
+                      "import_stopped"
+                    ],
+                    "description": "Why the job failed: `transfer_too_large`, where it took longer than a job may, so ask again with fewer or smaller files; another code of the public API's errors; or one a job alone carries:\n- `autofill_import_invalid`: The file does not read as the set's rows; the job's `fault` names the first fault, with its line and column where it has them.\n- `zip_empty`: Every file asked for was left out; the ZIP's `left_out` gives each one's reason.\n- `archive_refused`: The zip holds more files and folders than a job reads, the zip or a file in it inflates past the bytes or the ratio allowed, one of its paths is not allowed, a file in it is encrypted or a link, or it is no archive a job can read.\n- `import_index_invalid`: The index does not read as an import asks; the job's `fault` names the first line that breaks it, and nothing is made.\n- `import_index_missing`: The zip holds no file at the index's path; nothing is made.\n- `import_notes_forbidden`: The index brings notes that a key may not import; nothing is made.\n- `import_stopped`: A batch of files was refused, at the line the job's `stopped_line` gives, by the refusal `stopped_by` names; the files made before it stay."
+                  }
+                },
+                "required": ["code"],
+                "additionalProperties": false
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "completed_at",
+          "url",
+          "expires_at",
+          "left_out",
           "failure"
         ],
         "additionalProperties": false
@@ -5054,7 +7175,12 @@
       "PinResults": {
         "type": "object",
         "properties": {
-          "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "format": "int64"
+          },
           "results": {
             "maxItems": 1000,
             "type": "array",
@@ -5110,7 +7236,8 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "The file's size in bytes."
+            "description": "The file's size in bytes.",
+            "format": "int64"
           },
           "media_type": {
             "description": "Its media type, such as `image/png`; `application/octet-stream` without it.",
@@ -5176,7 +7303,8 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The amount, an integer in its currency's minor unit."
+                          "description": "The amount, an integer in its currency's minor unit.",
+                          "format": "int64"
                         },
                         "currency": {
                           "type": "string",
@@ -5280,6 +7408,12 @@
               "valid_versions": {
                 "type": "array",
                 "items": { "type": "string", "enum": ["2026-09-26"] }
+              },
+              "limit_bytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "format": "int64"
               }
             },
             "required": ["code", "details", "request_id", "doc_url"],
